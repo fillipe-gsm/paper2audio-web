@@ -67,7 +67,6 @@ export function renderUpload(state) {
   const file = upload.file;
   const maxMb = capabilities?.max_upload_mb ?? 50;
   const maxPages = capabilities?.max_pages ?? 60;
-  const uploadLimit = capabilities?.max_uploads_per_day ?? 10;
   const disabled = upload.active;
   const progressPercent = formatPercent(upload.progress);
 
@@ -119,7 +118,7 @@ export function renderUpload(state) {
           { class: "dropzone__hint", id: "upload-limits" },
           upload.active
             ? "Uploading and extracting the text. Keep this tab open."
-            : `or choose a file · up to ${maxMb} MB, ${maxPages} pages, ${uploadLimit} uploads per day`,
+            : `or choose a file · up to ${maxMb} MB, ${maxPages} pages`,
         ),
         el("input", {
           id: "pdf-input",
