@@ -45,13 +45,13 @@
   font-size: clamp(1rem, 1.5vw, 1.1rem);
 }
 
-.landing-beta-note {
+.landing-expect-note {
   margin-block-start: var(--space-3);
   color: var(--muted);
   font-size: 0.86rem;
 }
 
-.landing-beta-note strong {
+.landing-expect-note strong {
   color: var(--accent-strong);
 }
 
@@ -647,14 +647,14 @@
   white-space: nowrap;
 }
 
-.beta-lists {
+.expect-lists {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: clamp(2rem, 5vw, 4rem);
 }
 
-.beta-column h3 {
+.expect-column h3 {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -664,7 +664,7 @@
   font-weight: 800;
 }
 
-.beta-column h3::before {
+.expect-column h3::before {
   display: grid;
   flex: none;
   place-items: center;
@@ -675,19 +675,19 @@
   line-height: 1;
 }
 
-.beta-column--good h3::before {
+.expect-column--good h3::before {
   content: "+";
   background: var(--success-soft);
   color: var(--success);
 }
 
-.beta-column--limits h3::before {
+.expect-column--limits h3::before {
   content: "−";
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
 
-.beta-list {
+.expect-list {
   display: grid;
   gap: var(--space-3);
   margin: var(--space-4) 0 0;
@@ -695,35 +695,30 @@
   list-style: none;
 }
 
-.beta-list li {
+.expect-list li {
   position: relative;
   padding-inline-start: 1.5rem;
   color: var(--ink-soft);
   font-size: 0.92rem;
 }
 
-.beta-list li::before {
+.expect-list li::before {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
   font-weight: 800;
 }
 
-.beta-list--good li::before {
+.expect-list--good li::before {
   content: "+";
   color: var(--success);
 }
 
-.beta-list--limits li::before {
+.expect-list--limits li::before {
   content: "−";
   color: var(--accent-strong);
 }
 
-.beta-note {
-  max-inline-size: 72ch;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 
 .landing-cta {
   display: flex;
@@ -765,7 +760,7 @@
   .landing-why,
   .landing-demo,
   .how-panel,
-  .beta-lists {
+  .expect-lists {
     grid-template-columns: minmax(0, 1fr);
   }
 

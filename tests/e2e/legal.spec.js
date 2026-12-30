@@ -33,7 +33,7 @@ test("the privacy page explains data, retention, and analytics", async ({
   ).toHaveAttribute("href", "mailto:paper2audio@atomicmail.io");
 });
 
-test("the terms page covers beta rules and acceptable use", async ({ page }) => {
+test("the terms page covers the service rules and acceptable use", async ({ page }) => {
   await page.goto("/terms/");
 
   await expect(
@@ -44,7 +44,7 @@ test("the terms page covers beta rules and acceptable use", async ({ page }) => 
   );
 
   const content = page.locator(".legal-content");
-  await expect(content).toContainText("free public beta");
+  await expect(content).toContainText("provided as-is and is free to use");
   await expect(content).toContainText("There are no paid tiers");
   await expect(content).toContainText("Acceptable use");
   await expect(content).toContainText("Do not use Paper to Audio");

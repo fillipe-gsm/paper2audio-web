@@ -29,7 +29,6 @@ export function renderHeader(state) {
         el("span", {}, "Scientific PDFs, narrated"),
       ),
     ),
-    el("span", { class: "beta-badge" }, "Public beta"),
     el(
       "nav",
       { class: "header-nav", "aria-label": "Primary" },
