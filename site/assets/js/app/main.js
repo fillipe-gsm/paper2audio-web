@@ -72,8 +72,6 @@ function mainKey(state) {
         state.estimate.voice,
         state.estimate.selection?.selected_sections,
         state.estimate.selection?.selected_seconds,
-        state.estimate.selection?.truncated,
-        state.estimate.selection?.stops_after,
       ].join(":")
     : "";
 
@@ -254,8 +252,6 @@ function errorTitle(error) {
       return "The service is unreachable";
     case "timeout":
       return "The service is taking too long";
-    case "invalid_budget":
-      return "That budget is not valid";
     case "no_formats":
       return "Choose an output format";
     case "history_unavailable":
@@ -626,12 +622,9 @@ async function handleClick(event) {
 
     case "convert": {
       const selection = state.estimate?.selection;
-      const partial = selection?.truncated
-        ? " This will be a partial conversion; the remaining sections are not rendered."
-        : "";
       const confirmed = await askConfirm({
         title: "Start the conversion?",
-        message: `${selection?.selected_sections ?? "The selected"} sections will be rendered.${partial}`,
+        message: `${selection?.selected_sections ?? "The selected"} sections will be rendered.`,
         confirmLabel: "Start conversion",
       });
       if (confirmed) await actions.convert();
@@ -802,22 +795,10 @@ function handleChange(event) {
   }
 }
 
-/**
- * @param {Event} event
- */
-function handleInput(event) {
-  const target = event.target;
-  if (!(target instanceof HTMLInputElement)) return;
-  if (target.matches('[data-option="maxMinutes"]')) {
-    actions.setOption("maxMinutes", target.value);
-  }
-}
-
 document.addEventListener("click", (event) => {
   void handleClick(/** @type {MouseEvent} */ (event));
 });
 document.addEventListener("change", handleChange);
-document.addEventListener("input", handleInput);
 
 document.addEventListener("submit", (event) => {
   const target = event.target;

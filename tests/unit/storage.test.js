@@ -28,7 +28,6 @@ function record(documentId, overrides = {}) {
     estimate: null,
     analysis: {},
     voice: "af_heart",
-    maxMinutes: "",
     formats: ["m4b"],
     jobId: null,
     job: null,

@@ -21,7 +21,6 @@ import * as storage from "./storage.js";
  *
  * @typedef {Object} OptionsState
  * @property {string} voice
- * @property {string | number} maxMinutes
  * @property {string[]} formats
  * @property {Record<string, any>} analysis
  *
@@ -80,7 +79,6 @@ export function initialState() {
     notice: null,
     options: {
       voice: "",
-      maxMinutes: "",
       formats: ["m4b"],
       analysis: { ...DEFAULT_ANALYSIS },
     },
@@ -127,7 +125,6 @@ export function defaultOptions(capabilities, voices = []) {
 
   return {
     voice,
-    maxMinutes: "",
     formats:
       Array.isArray(capabilities?.defaults?.formats) &&
       capabilities.defaults.formats.length > 0
@@ -138,32 +135,14 @@ export function defaultOptions(capabilities, voices = []) {
 }
 
 /**
- * @param {string | number} maxMinutes
- * @returns {{ seconds: number | null, valid: boolean, message?: string }}
- */
-function parseBudget(maxMinutes) {
-  if (maxMinutes === "" || maxMinutes == null) {
-    return { seconds: null, valid: true };
-  }
-  const minutes = Number(maxMinutes);
-  if (!Number.isFinite(minutes) || minutes <= 0) {
-    return {
-      seconds: null,
-      valid: false,
-      message:
-        "Enter a positive number of minutes, or leave the budget empty to convert the whole paper.",
-    };
-  }
-  return { seconds: minutes * 60, valid: true };
-}
-
-/**
+ * The estimate only depends on the voice; the whole paper is always
+ * rendered, so there is no budget to key on.
+ *
  * @param {UiState} state
  * @returns {string}
  */
 function estimateKey(state) {
-  const budget = parseBudget(state.options.maxMinutes);
-  return `${state.options.voice}|${budget.seconds ?? "all"}`;
+  return state.options.voice;
 }
 
 /**
@@ -307,7 +286,6 @@ export function createActions(store, options = {}) {
         estimate: null,
         analysis: { ...state.options.analysis },
         voice: state.options.voice,
-        maxMinutes: state.options.maxMinutes,
         formats: [...state.options.formats],
         jobId: null,
         job: null,
@@ -377,14 +355,8 @@ export function createActions(store, options = {}) {
 
         if (isTerminal(job.status) && previous?.status !== job.status) {
           if (job.status === "succeeded") {
-            track("conversion-complete", {
-              partial: Boolean(job.partial),
-            });
-            announce(
-              job.partial
-                ? "Partial audiobook ready."
-                : "Audiobook ready.",
-            );
+            track("conversion-complete");
+            announce("Audiobook ready.");
           } else if (job.status === "cancelled") {
             announce("Conversion cancelled.");
           } else {
@@ -532,7 +504,7 @@ export function createActions(store, options = {}) {
     },
 
     /**
-     * @param {"voice" | "maxMinutes" | "formats"} key
+     * @param {"voice" | "formats"} key
      * @param {any} value
      */
     setOption(key, value) {
@@ -541,7 +513,7 @@ export function createActions(store, options = {}) {
       idempotencyKey = null;
       set({ options: nextOptions, estimateFor: null });
 
-      if (key === "voice" || key === "maxMinutes") {
+      if (key === "voice") {
         actions.scheduleEstimate();
       }
     },
@@ -599,23 +571,6 @@ export function createActions(store, options = {}) {
       const state = store.get();
       if (!state.document || state.job) return;
 
-      const budget = parseBudget(state.options.maxMinutes);
-      if (!budget.valid) {
-        set({
-          error: {
-            code: "invalid_budget",
-            message: budget.message ?? "Enter a valid budget.",
-            retryable: false,
-            details: null,
-            status: 0,
-            scope: "estimate",
-          },
-          estimate: null,
-          estimateFor: null,
-        });
-        return;
-      }
-
       if (!state.options.voice) {
         set({
           estimate: null,
@@ -635,7 +590,6 @@ export function createActions(store, options = {}) {
       try {
         const estimate = await api.estimate(state.document.document_id, {
           voice: state.options.voice,
-          maxSeconds: budget.seconds,
           signal: controller.signal,
         });
         if (estimateController !== controller) return;
@@ -649,7 +603,6 @@ export function createActions(store, options = {}) {
         void patchRecord({
           estimate,
           voice: state.options.voice,
-          maxMinutes: state.options.maxMinutes,
           formats: [...state.options.formats],
           analysis: { ...state.options.analysis },
         });
@@ -678,27 +631,11 @@ export function createActions(store, options = {}) {
         return;
       }
 
-      let budget = parseBudget(state.options.maxMinutes);
-      if (!budget.valid) {
-        set({
-          error: {
-            code: "invalid_budget",
-            message: budget.message ?? "Enter a valid budget.",
-            retryable: false,
-            details: null,
-            status: 0,
-            scope: "estimate",
-          },
-        });
-        return;
-      }
-
       const key = estimateKey(state);
       if (!state.estimate || state.estimateFor !== key) {
         await actions.estimate();
         state = store.get();
-        budget = parseBudget(state.options.maxMinutes);
-        if (!state.document || !state.estimate || !budget.valid) return;
+        if (!state.document || !state.estimate) return;
       }
 
       set({ jobStarting: true, error: null });
@@ -713,7 +650,6 @@ export function createActions(store, options = {}) {
         const job = await api.createJob({
           documentId: state.document.document_id,
           voice: state.options.voice,
-          maxSeconds: budget.seconds,
           formats: [...state.options.formats],
           idempotencyKey,
         });
@@ -724,9 +660,7 @@ export function createActions(store, options = {}) {
           jobStarting: false,
           cancelRequested: Boolean(job.cancel_requested),
           error: null,
-          notice: job.partial
-            ? "The job is starting with the sections your budget covers."
-            : "The job is queued.",
+          notice: "The job is queued.",
         });
         announce("Conversion queued.");
         const persisted = await patchRecord({ job, jobId: job.job_id });
@@ -955,7 +889,6 @@ export function createActions(store, options = {}) {
       const defaults = defaultOptions(state.capabilities, state.voices);
       const nextOptions = {
         voice: record.voice || defaults.voice,
-        maxMinutes: record.maxMinutes ?? "",
         formats:
           Array.isArray(record.formats) && record.formats.length > 0
             ? record.formats
@@ -1112,7 +1045,6 @@ export function createActions(store, options = {}) {
         error: null,
         notice: null,
         savedAudio: {},
-        options: { ...state.options, maxMinutes: "" },
       });
     },
 

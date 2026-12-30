@@ -58,7 +58,6 @@ describe("defaultOptions", () => {
 
     expect(options.voice).toBe("af_heart");
     expect(options.formats).toEqual(["m4b"]);
-    expect(options.maxMinutes).toBe("");
     expect(options.analysis).toEqual(DEFAULT_ANALYSIS);
     expect(options.analysis).not.toBe(DEFAULT_ANALYSIS);
   });

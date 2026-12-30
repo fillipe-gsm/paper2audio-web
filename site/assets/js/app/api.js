@@ -6,7 +6,7 @@ import { config } from "./config.js";
  * @typedef {import("./api-schema.js").components["schemas"]["DocumentResponse"]} DocumentResponse
  * @typedef {import("./api-schema.js").components["schemas"]["EstimateResponse"]} EstimateResponse
  * @typedef {import("./api-schema.js").components["schemas"]["JobResponse"]} JobResponse
- * @typedef {{ documentId: string, voice: string, maxSeconds: number | null, formats: string[], idempotencyKey: string }} CreateJobInput
+ * @typedef {{ documentId: string, voice: string, formats: string[], idempotencyKey: string }} CreateJobInput
  * @typedef {{ blob: Blob, filename: string, contentType: string }} AudioFile
  */
 
@@ -323,13 +323,13 @@ export const api = {
 
   /**
    * @param {string} documentId
-   * @param {{ voice: string, maxSeconds: number | null, signal?: AbortSignal }} input
+   * @param {{ voice: string, signal?: AbortSignal }} input
    * @returns {Promise<EstimateResponse>}
    */
-  estimate: (documentId, { voice, maxSeconds, signal }) =>
+  estimate: (documentId, { voice, signal }) =>
     request(`/v1/documents/${encodeURIComponent(documentId)}/estimate`, {
       method: "POST",
-      body: { voice, max_seconds: maxSeconds },
+      body: { voice },
       signal,
     }),
 
@@ -337,14 +337,13 @@ export const api = {
    * @param {CreateJobInput} input
    * @returns {Promise<JobResponse>}
    */
-  createJob: ({ documentId, voice, maxSeconds, formats, idempotencyKey }) =>
+  createJob: ({ documentId, voice, formats, idempotencyKey }) =>
     request("/v1/jobs", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
       body: {
         document_id: documentId,
         voice,
-        max_seconds: maxSeconds,
         formats,
       },
     }),

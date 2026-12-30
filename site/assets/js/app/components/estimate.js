@@ -171,7 +171,7 @@ export function renderEstimateSummary(state) {
         "p",
         { class: "muted small" },
         state.options.voice
-          ? "No estimate yet. Adjust the voice or budget to try again."
+          ? "No estimate yet. Adjust the voice to try again."
           : "Choose a voice to see how long the paper is.",
       ),
     );
@@ -180,8 +180,6 @@ export function renderEstimateSummary(state) {
   const selection = estimate.selection;
   const selectedSections = Number(selection.selected_sections ?? 0);
   const totalSections = Number(document?.totals?.sections ?? selectedSections);
-  const budgetMinutes = Number(state.options.maxMinutes);
-  const hasBudget = Number.isFinite(budgetMinutes) && budgetMinutes > 0;
 
   return el(
     "div",
@@ -206,23 +204,6 @@ export function renderEstimateSummary(state) {
         el("span", { class: "stat__value" }, formatDuration(selection.selected_seconds)),
       ),
     ),
-    selection.truncated
-      ? el(
-          "div",
-          { class: "alert alert--warning", role: "status" },
-          icon("alert"),
-          el(
-            "div",
-            { class: "alert__body" },
-            el("p", { class: "alert__title" }, "This will be a partial conversion."),
-            el(
-              "p",
-              { class: "small" },
-              "Your budget covers only the leading sections. The remaining sections are not rendered.",
-            ),
-          ),
-        )
-      : null,
     el(
       "div",
       { class: "estimate-foot" },
@@ -230,13 +211,6 @@ export function renderEstimateSummary(state) {
         "span",
         {},
         `Full paper: ${formatDuration(document?.totals?.seconds)}`,
-      ),
-      el(
-        "span",
-        {},
-        hasBudget
-          ? `Budget: ${formatMinutes(Number(state.options.maxMinutes) * 60)}`
-          : "Budget: the whole paper",
       ),
     ),
   );
@@ -298,7 +272,7 @@ export function renderOptions(state) {
         "div",
         {},
         el("p", { class: "eyebrow" }, "Step 3"),
-        el("h2", { class: "card-title" }, "Narration and budget"),
+        el("h2", { class: "card-title" }, "Narration"),
         el(
           "p",
           { class: "card-lede" },
@@ -341,26 +315,6 @@ export function renderOptions(state) {
       "div",
       { class: "options-grid" },
       renderVoiceSelect(state),
-      el(
-        "label",
-        { class: "field" },
-        el("span", {}, "Budget in minutes"),
-        el("input", {
-          type: "number",
-          inputmode: "decimal",
-          min: "0.5",
-          step: "0.5",
-          value: state.options.maxMinutes,
-          placeholder: "Whole paper",
-          "data-option": "maxMinutes",
-          "data-focus-key": "max-minutes",
-        }),
-        el(
-          "span",
-          { class: "field__hint" },
-          "Optional. Leave empty to convert the whole paper.",
-        ),
-      ),
     ),
     renderFormats(state),
     renderEstimateSummary(state),
