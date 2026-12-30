@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="About Paper to Audio: an independent public beta by Fillipe Goulart that turns scientific PDFs into chaptered audiobooks. Learn how files are handled and how to get in touch."
+    />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>About · Paper to Audio</title>
+    <link rel="canonical" href="https://paper2audio.dev/about/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Paper to Audio" />
+    <meta property="og:title" content="About · Paper to Audio" />
+    <meta
+      property="og:description"
+      content="About Paper to Audio: an independent public beta by Fillipe Goulart that turns scientific PDFs into chaptered audiobooks. Learn how files are handled and how to get in touch."
+    />
+    <meta property="og:url" content="https://paper2audio.dev/about/" />
+    <meta
+      property="og:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="About · Paper to Audio" />
+    <meta
+      name="twitter:description"
+      content="About Paper to Audio: an independent public beta by Fillipe Goulart that turns scientific PDFs into chaptered audiobooks. Learn how files are handled and how to get in touch."
+    />
+    <meta
+      name="twitter:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href="/assets/css/about.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+              <path d="M9 7h6M9 11h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Paper to Audio</strong>
+            <span>Scientific PDFs, narrated</span>
+          </span>
+        </a>
+        <span class="beta-badge">Public beta</span>
+
+        <nav class="header-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Home</a>
+          <a class="nav-link" href="/pricing/">Pricing</a>
+          <a class="nav-link" href="/app/">Converter</a>
+          <a class="nav-link" href="/feedback/">Feedback</a>
+          <a class="nav-link" href="/login?next=/about/" data-auth-link>
+            Sign in
+          </a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="button button--primary button--small" href="/app/">
+            Open converter
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="about-page">
+      <header class="about-hero">
+        <p class="eyebrow">About</p>
+        <h1>A small tool for keeping up with papers.</h1>
+        <p class="about-lede">
+          Paper to Audio is an independent public beta that turns text-based
+          scientific PDFs into chaptered audiobooks. It is built and run by one
+          person, not a company or research lab.
+        </p>
+        <p class="about-byline">
+          Built and maintained by Fillipe Goulart.
+        </p>
+      </header>
+
+      <div class="about-grid">
+        <section class="about-card" aria-labelledby="about-who">
+          <p class="eyebrow">Who runs it</p>
+          <h2 id="about-who">A small independent project.</h2>
+          <p>
+            Paper to Audio is built and run by Fillipe Goulart. The converter,
+            website, and deployment are maintained as an independent public
+            beta while paper reading and narration quality improve.
+          </p>
+          <p>
+            Since this is a public beta and there may be a number of conversion
+            issues, replies and fixes may take a little time — but feedback goes
+            straight to the person building it.
+          </p>
+        </section>
+
+        <section class="about-card" aria-labelledby="about-what">
+          <p class="eyebrow">What it does</p>
+          <h2 id="about-what">Papers in, chaptered audio out.</h2>
+          <p>
+            Upload a text-based PDF, review the detected title, sections, and
+            estimated length, then render a chaptered M4B audiobook (plus MP3 or
+            Ogg if you prefer). Listen in the browser or download the files for
+            an audiobook app.
+          </p>
+          <p>
+            It is designed for keeping up with the literature — a first pass
+            through a paper's argument, not a replacement for reading the PDF
+            when equations, figures, or details matter.
+          </p>
+        </section>
+
+        <section
+          class="about-card about-card--wide"
+          aria-labelledby="about-limits"
+        >
+          <p class="eyebrow">Honest limits</p>
+          <h2 id="about-limits">What still needs work.</h2>
+          <ul class="about-list">
+            <li>
+              <strong>Complex equations.</strong> Simple expressions are usually
+              read naturally, but dense integrals, summations, fractions, and
+              multi-line math are hard to narrate. Check the PDF when a result
+              matters.
+            </li>
+            <li>
+              <strong>Extraction can miss things.</strong> Unusual layouts,
+              tables, figures, and some multi-column PDFs may produce wrong
+              sections, missing text, or repeated text.
+              <a href="/feedback/">Send a report</a> when that happens.
+            </li>
+            <li>
+              <strong>Scanned PDFs are not supported yet.</strong> Text-based
+              PDFs work best; image-only PDFs need OCR, which is not available
+              in the beta.
+            </li>
+            <li>
+              <strong>Conversions can take time.</strong> Waiting can be long
+              during the beta, and conversion time varies with paper length and
+              layout.
+            </li>
+          </ul>
+        </section>
+
+        <section class="about-card" aria-labelledby="about-free">
+          <p class="eyebrow">Why it is free</p>
+          <h2 id="about-free">A public beta, not a finished product.</h2>
+          <p>
+            The beta is free while quality and reliability are tuned. Everyone
+            gets 10 disposable credits a day — about 100 minutes of estimated
+            audio — and an estimate costs nothing.
+          </p>
+          <p>
+            Prepaid credit packs are planned after the beta, not sold now.
+            <a href="/pricing/">See the planned packs.</a>
+          </p>
+        </section>
+
+        <section class="about-card" aria-labelledby="about-files">
+          <p class="eyebrow">Your files</p>
+          <h2 id="about-files">Uploaded papers expire after 7 days.</h2>
+          <p>
+            Uploaded PDFs, extracted text, job records, and generated audio are
+            removed 7 days after upload. You can delete a document from the
+            converter sooner.
+          </p>
+          <p>
+            The converter also keeps recent results in this browser's local
+            history unless you use “Forget this device.” Read the
+            <a href="/privacy/">privacy policy</a> for the full details.
+          </p>
+        </section>
+
+        <section
+          class="about-card about-card--contact"
+          id="contact"
+          aria-labelledby="about-contact"
+        >
+          <p class="eyebrow">Contact</p>
+          <h2 id="about-contact">Get in touch.</h2>
+          <p>
+            Questions, beta feedback, or account help: email
+            <a href="mailto:paper2audio@atomicmail.io"
+              >paper2audio@atomicmail.io</a
+            >.
+          </p>
+          <p>
+            For a specific extraction or audio problem, use the
+            <a href="/feedback/">feedback page</a> so the report includes the
+            document or job context.
+          </p>
+          <div class="about-actions">
+            <a
+              class="button button--primary"
+              href="mailto:paper2audio@atomicmail.io"
+              >Email support</a
+            >
+            <a class="button button--secondary" href="/app/"
+              >Try the converter</a
+            >
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>Paper to Audio · <strong>Public beta</strong> · free daily allowance</p>
+        <p>
+          <a href="/">Home</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/about/">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/pricing/">Packs after beta</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/app/">Converter</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/feedback/">Feedback</a>
+          <span aria-hidden="true"> · </span>
+          <a href="mailto:paper2audio@atomicmail.io">Contact</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy/">Privacy</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms/">Terms</a>
+        </p>
+      </div>
+    </footer>
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+    <script type="module" src="/assets/js/auth-nav.js"></script>
+  </body>
+</html>

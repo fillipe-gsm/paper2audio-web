@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta
+      name="description"
+      content="Turn a text-based scientific PDF into a chaptered M4B audiobook with Paper to Audio. Review sections, choose a voice and budget, then listen or download."
+    />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>PDF to audiobook converter · Paper to Audio</title>
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" id="app-header"></header>
+
+    <main id="main" class="app-shell" tabindex="-1">
+      <div class="app-main" id="app-main">
+        <section class="card boot-screen" aria-busy="true">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Loading the converter…</p>
+        </section>
+      </div>
+      <aside
+        class="app-aside"
+        id="app-aside"
+        aria-label="Account and history"
+      ></aside>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>
+          <strong>Public beta</strong> · free daily allowance ·
+          <a href="/pricing/">packs after beta</a>
+        </p>
+        <p>
+          Files and audio expire after
+          <span data-retention>the retention window</span>.
+          <span aria-hidden="true"> · </span>
+          <a href="/">Paper to Audio</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/about/">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/app/">Converter</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/feedback/">Feedback</a>
+          <span aria-hidden="true"> · </span>
+          <a href="mailto:paper2audio@atomicmail.io">Contact</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy/">Privacy</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms/">Terms</a>
+        </p>
+      </div>
+    </footer>
+
+    <dialog
+      id="confirm-dialog"
+      class="dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message"
+    >
+      <div class="dialog__head">
+        <h2 class="dialog__title" id="confirm-title">Confirm</h2>
+        <button
+          class="button button--ghost button--small"
+          type="button"
+          data-confirm="cancel"
+          aria-label="Close"
+        >
+          ×
+        </button>
+      </div>
+      <div class="dialog__body">
+        <p id="confirm-message"></p>
+      </div>
+      <div class="dialog__actions">
+        <button
+          class="button button--secondary"
+          type="button"
+          data-confirm="cancel"
+        >
+          Cancel
+        </button>
+        <button
+          class="button button--primary"
+          type="button"
+          id="confirm-ok"
+          data-confirm="ok"
+        >
+          Confirm
+        </button>
+      </div>
+    </dialog>
+
+    <dialog
+      id="history-dialog"
+      class="dialog dialog--wide"
+      aria-labelledby="history-title"
+    >
+      <div class="dialog__head">
+        <div>
+          <p class="eyebrow">This browser</p>
+          <h2 class="dialog__title" id="history-title">Recent conversions</h2>
+        </div>
+        <button
+          class="button button--ghost button--small"
+          type="button"
+          data-action="close-history"
+          aria-label="Close history"
+        >
+          ×
+        </button>
+      </div>
+      <div class="dialog__body" id="history-content"></div>
+    </dialog>
+
+    <div id="live-region" class="visually-hidden" aria-live="polite"></div>
+
+    <noscript>
+      <div class="app-shell">
+        <section class="card">
+          <h1 class="card-title">JavaScript is required</h1>
+          <p class="card-lede">
+            The converter needs JavaScript to upload the PDF and follow the
+            conversion job. Please enable it and reload this page.
+          </p>
+        </section>
+      </div>
+    </noscript>
+
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+    <script type="module" src="/assets/js/app/main.js"></script>
+  </body>
+</html>

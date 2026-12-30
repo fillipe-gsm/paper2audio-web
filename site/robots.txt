@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /app/
+Disallow: /feedback
+
+Sitemap: https://paper2audio.dev/sitemap.xml

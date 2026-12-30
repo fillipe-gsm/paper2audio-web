@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta
+      name="description"
+      content="Report extraction or audio problems from a Paper to Audio PDF-to-audiobook conversion. No account or email is required."
+    />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>Feedback · Paper to Audio</title>
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href="/assets/css/feedback.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+              <path d="M9 7h6M9 11h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Paper to Audio</strong>
+            <span>Scientific PDFs, narrated</span>
+          </span>
+        </a>
+        <span class="beta-badge">Public beta</span>
+
+        <nav class="header-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Home</a>
+          <a class="nav-link" href="/pricing/">Pricing</a>
+          <a class="nav-link" href="/app/">Converter</a>
+          <a class="nav-link is-current" href="/feedback/" aria-current="page">
+            Feedback
+          </a>
+          <a class="nav-link" href="/login?next=/feedback/" data-auth-link>
+            Sign in
+          </a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="button button--primary button--small" href="/app/">
+            Open converter
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="feedback-page">
+      <header class="feedback-hero">
+        <p class="eyebrow">Feedback</p>
+        <h1>Tell us what went wrong.</h1>
+        <p class="feedback-lede">
+          A short report helps us fix how papers are read and how the audio
+          sounds. No account or email is required.
+        </p>
+      </header>
+
+      <section
+        id="feedback-empty"
+        class="card feedback-empty"
+        aria-labelledby="feedback-empty-title"
+        hidden
+      >
+        <p class="eyebrow">Feedback</p>
+        <h2 id="feedback-empty-title">Open this form from a conversion.</h2>
+        <p id="feedback-empty-copy">
+          The report needs the document or job it refers to, so the form opens
+          from the result page.
+        </p>
+        <p>
+          Run a conversion, then use the feedback link after the extraction or
+          after the audio is ready.
+        </p>
+        <a class="button button--primary" href="/app/">Open the converter</a>
+      </section>
+
+      <div class="feedback-layout" id="feedback-workspace" hidden>
+        <form class="card feedback-form" id="feedback-form" novalidate>
+          <div class="feedback-context" id="feedback-context" hidden>
+            <span class="feedback-context__label">Reporting on</span>
+            <span>
+              Document <code id="feedback-document-id"></code>
+            </span>
+            <span id="feedback-job-context" hidden>
+              · Job <code id="feedback-job-id"></code>
+            </span>
+          </div>
+
+          <fieldset class="field-group feedback-stage">
+            <legend>What are you reporting?</legend>
+            <div class="feedback-stage__options">
+              <label class="stage-option">
+                <input
+                  type="radio"
+                  name="stage"
+                  value="extraction"
+                  id="feedback-stage-extraction"
+                />
+                <span class="stage-option__body">
+                  <strong>Extraction</strong>
+                  <span>The detected title, sections, or text.</span>
+                </span>
+              </label>
+              <label class="stage-option" id="feedback-audio-option">
+                <input
+                  type="radio"
+                  name="stage"
+                  value="audio"
+                  id="feedback-stage-audio"
+                />
+                <span class="stage-option__body">
+                  <strong>Audio</strong>
+                  <span>The narration, pronunciation, or playback.</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="feedback-category">Category</label>
+            <select id="feedback-category" name="category" required>
+              <option value="wrong_sections">
+                Sections are wrong or missing
+              </option>
+              <option value="missing_text">Text is missing</option>
+              <option value="duplicated_text">Text is duplicated</option>
+              <option value="other">Something else</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="feedback-message">
+              What went wrong? <span class="muted">(optional)</span>
+            </label>
+            <textarea
+              id="feedback-message"
+              name="message"
+              rows="6"
+              maxlength="2000"
+              aria-describedby="feedback-message-hint feedback-message-count"
+            ></textarea>
+            <p class="field__hint" id="feedback-message-hint">
+              A sentence or two is enough. Please do not paste confidential
+              text.
+            </p>
+            <p class="field__hint field__count" id="feedback-message-count">
+              0 / 2,000
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="feedback-contact">
+              Contact <span class="muted">(optional)</span>
+            </label>
+            <input
+              id="feedback-contact"
+              name="contact"
+              type="text"
+              maxlength="320"
+              autocomplete="email"
+              aria-describedby="feedback-contact-hint"
+            />
+            <p class="field__hint" id="feedback-contact-hint">
+              An email or handle, only if you would like a reply. Not required.
+            </p>
+          </div>
+
+          <p class="feedback-privacy">
+            <strong>Before you send:</strong> we may review the reported
+            document or audio to fix the problem. Please do not use the service
+            for unpublished or confidential work.
+          </p>
+
+          <div
+            id="feedback-status"
+            class="feedback-status"
+            role="status"
+            aria-live="polite"
+            tabindex="-1"
+            hidden
+          ></div>
+
+          <div class="form-actions">
+            <a class="button button--secondary" href="/app/">
+              Back to converter
+            </a>
+            <button class="button button--primary" type="submit" id="feedback-submit">
+              Send report
+            </button>
+          </div>
+        </form>
+
+        <aside class="card feedback-aside" aria-labelledby="feedback-next-title">
+          <h2 id="feedback-next-title">What happens next</h2>
+          <ul>
+            <li>We read every report, but we cannot reply to each one.</li>
+            <li>Reports are anonymous unless you leave a contact.</li>
+            <li>
+              The report is linked to this document or job so we can reproduce
+              the problem.
+            </li>
+          </ul>
+          <p class="small muted">
+            Reports are used to fix extraction and audio problems. They are not
+            a support ticket or a refund request. For account help or general
+            questions, email
+            <a href="mailto:paper2audio@atomicmail.io"
+              >paper2audio@atomicmail.io</a
+            >.
+          </p>
+        </aside>
+      </div>
+
+      <section
+        id="feedback-success"
+        class="card feedback-success"
+        aria-labelledby="feedback-success-title"
+        tabindex="-1"
+        hidden
+      >
+        <p class="eyebrow">Report received</p>
+        <h2 id="feedback-success-title">Thanks — we have it.</h2>
+        <p id="feedback-success-copy"></p>
+        <div class="form-actions">
+          <a class="button button--primary" href="/app/">
+            Back to the converter
+          </a>
+        </div>
+      </section>
+
+      <noscript>
+        <section class="card">
+          <h2>JavaScript is required</h2>
+          <p>
+            This form sends the report with JavaScript. Please enable it and
+            reload the page.
+          </p>
+        </section>
+      </noscript>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>Paper to Audio · <strong>Public beta</strong> · free daily allowance</p>
+        <p>
+          <a href="/">Home</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/about/">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/pricing/">Packs after beta</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/app/">Converter</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/feedback/">Feedback</a>
+          <span aria-hidden="true"> · </span>
+          <a href="mailto:paper2audio@atomicmail.io">Contact</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy/">Privacy</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms/">Terms</a>
+        </p>
+      </div>
+    </footer>
+
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+    <script type="module" src="/assets/js/auth-nav.js"></script>
+    <script type="module" src="/assets/js/feedback.js"></script>
+  </body>
+</html>

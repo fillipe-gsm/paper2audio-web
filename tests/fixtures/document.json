@@ -1,0 +1,55 @@
+{
+  "document_id": "doc_test",
+  "analysis_status": "ready",
+  "page_count": 12,
+  "title": "Deep learning for tiny datasets",
+  "authors": "Ada Lovelace, Alan Turing",
+  "abstract": "We study how small scientific datasets can still support useful models. The paper covers data collection, augmentation, regularization, and evaluation.",
+  "keywords": "deep learning; small data; methods",
+  "sections": [
+    {
+      "id": "s1",
+      "label": "Front matter / title and abstract",
+      "title": "Front matter",
+      "kind": "front_matter",
+      "start_page": 1,
+      "end_page": 1,
+      "chars": 1200,
+      "chunks": 4,
+      "seconds": 80,
+      "credits": 0.1333
+    },
+    {
+      "id": "s2",
+      "label": "1. Introduction",
+      "title": "Introduction",
+      "kind": "section",
+      "start_page": 1,
+      "end_page": 3,
+      "chars": 6000,
+      "chunks": 18,
+      "seconds": 160,
+      "credits": 0.2667
+    },
+    {
+      "id": "s3",
+      "label": "2. Methods",
+      "title": "Methods",
+      "kind": "section",
+      "start_page": 3,
+      "end_page": 8,
+      "chars": 9000,
+      "chunks": 27,
+      "seconds": 300,
+      "credits": 0.5
+    }
+  ],
+  "totals": {
+    "sections": 3,
+    "chars": 16200,
+    "seconds": 540,
+    "credits": 0.9
+  },
+  "created_at": "2026-11-28T12:00:00.000Z",
+  "expires_at": "2026-12-05T12:00:00.000Z"
+}
