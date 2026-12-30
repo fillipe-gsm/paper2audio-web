@@ -21,13 +21,9 @@ test("the about page explains who runs the service and how to get in touch", asy
   await expect(main).toContainText("Complex equations");
   await expect(main).toContainText("Extraction can miss things");
   await expect(main).toContainText("Scanned PDFs are not supported yet");
-  await expect(main).toContainText("10 disposable credits a day");
   await expect(main).toContainText("7 days after upload");
   await expect(main).toContainText("Forget this device");
 
-  await expect(
-    main.getByRole("link", { name: "See the planned packs." }),
-  ).toHaveAttribute("href", "/pricing/");
   await expect(
     main.getByRole("link", { name: "privacy policy" }),
   ).toHaveAttribute("href", "/privacy/");

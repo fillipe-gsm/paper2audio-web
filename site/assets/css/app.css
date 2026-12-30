@@ -139,32 +139,6 @@
   gap: var(--space-2);
 }
 
-.credits-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.credits-badge__dot {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 50%;
-  background: var(--teal);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 18%, transparent);
-}
-
-.credits-badge__value {
-  font-variant-numeric: tabular-nums;
-}
-
 .app-shell {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 0.75fr);
@@ -727,13 +701,6 @@
   gap: 0.4rem;
 }
 
-.convert-button__cost {
-  padding: 0.1rem 0.45rem;
-  border-radius: var(--radius-full);
-  background: rgb(255 255 255 / 0.18);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
 
 .job-progress {
   display: grid;
@@ -939,51 +906,6 @@
   font-size: 0.72rem;
 }
 
-.account-card__number {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-block: var(--space-2);
-}
-
-.account-card__value {
-  font-size: clamp(2rem, 4vw, 2.8rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.account-card__unit {
-  color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.account-card__reset {
-  margin-block-start: var(--space-3);
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--line);
-}
-
-.account-card__packs {
-  margin-block-start: var(--space-2);
-  font-size: 0.78rem;
-}
-
-.account-card__packs a {
-  font-weight: 700;
-}
-
-.account-card__auth {
-  margin-block-start: var(--space-2);
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.account-card__auth a {
-  font-weight: 700;
-}
 
 .stat-list {
   display: grid;
@@ -1135,10 +1057,6 @@
     margin-inline-start: auto;
   }
 
-  .credits-badge {
-    padding: 0.35rem 0.55rem;
-    font-size: 0.74rem;
-  }
 
   .brand-text span {
     display: none;

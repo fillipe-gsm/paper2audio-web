@@ -68,7 +68,7 @@ describe("analytics", () => {
     expect(track).toHaveBeenCalledWith("upload-started", undefined);
   });
 
-  test("tracks converter clicks and completed sign-ins", async () => {
+  test("tracks converter clicks", async () => {
     installLoader("11111111-2222-3333-4444-555555555555");
     const analytics = await loadAnalytics();
     const track = vi.fn().mockResolvedValue(undefined);
@@ -81,15 +81,6 @@ describe("analytics", () => {
       new MouseEvent("click", { bubbles: true, cancelable: true }),
     );
     expect(track).toHaveBeenCalledWith("open-converter", undefined);
-
-    const signInLink = document.createElement("a");
-    signInLink.href = "/login?next=/app/";
-    document.body.append(signInLink);
-    signInLink.dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true }),
-    );
-    analytics.trackSignInIfPending({ anonymous: false });
-    expect(track).toHaveBeenCalledWith("sign-in", undefined);
   });
 
   test("tracks plays of the landing-page demo audio", async () => {

@@ -1,7 +1,5 @@
 import { el } from "../dom.js";
 import {
-  creditUnit,
-  formatCredits,
   formatDuration,
   formatMinutes,
   voiceLabel,
@@ -139,7 +137,7 @@ function renderFormats(state) {
     el(
       "p",
       { class: "field__hint" },
-      "More formats cost the same credits, but may take longer to convert.",
+      "More formats produce more files, but do not change the estimate.",
     ),
   );
 }
@@ -151,9 +149,6 @@ function renderFormats(state) {
 export function renderEstimateSummary(state) {
   const document = state.document;
   const estimate = state.estimate;
-  const capabilities = state.capabilities;
-  const account = state.account;
-  const available = Number(estimate?.available_credits ?? account?.available_credits ?? 0);
 
   if (state.estimateBusy && !estimate) {
     return el(
@@ -162,7 +157,7 @@ export function renderEstimateSummary(state) {
       el(
         "div",
         { class: "upload-progress__row" },
-        el("span", {}, "Estimating duration and credits…"),
+        el("span", {}, "Estimating duration…"),
         el("span", { class: "spinner", "aria-hidden": "true" }),
       ),
     );
@@ -177,7 +172,7 @@ export function renderEstimateSummary(state) {
         { class: "muted small" },
         state.options.voice
           ? "No estimate yet. Adjust the voice or budget to try again."
-          : "Choose a voice to see how long the paper is and what it costs.",
+          : "Choose a voice to see how long the paper is.",
       ),
     );
   }
@@ -185,8 +180,6 @@ export function renderEstimateSummary(state) {
   const selection = estimate.selection;
   const selectedSections = Number(selection.selected_sections ?? 0);
   const totalSections = Number(document?.totals?.sections ?? selectedSections);
-  const fullCredits = Number(document?.totals?.credits ?? 0);
-  const afterCredits = Math.max(0, available - Number(selection.selected_credits ?? 0));
   const budgetMinutes = Number(state.options.maxMinutes);
   const hasBudget = Number.isFinite(budgetMinutes) && budgetMinutes > 0;
 
@@ -212,26 +205,6 @@ export function renderEstimateSummary(state) {
         el("span", { class: "stat__label" }, "Duration"),
         el("span", { class: "stat__value" }, formatDuration(selection.selected_seconds)),
       ),
-      el(
-        "div",
-        { class: "stat" },
-        el("span", { class: "stat__label" }, "Cost"),
-        el(
-          "span",
-          { class: "stat__value" },
-          `${formatCredits(selection.selected_credits)} ${creditUnit(selection.selected_credits)}`,
-        ),
-      ),
-      el(
-        "div",
-        { class: "stat" },
-        el("span", { class: "stat__label" }, "After"),
-        el(
-          "span",
-          { class: "stat__value" },
-          `${formatCredits(afterCredits)} ${creditUnit(afterCredits)}`,
-        ),
-      ),
     ),
     selection.truncated
       ? el(
@@ -245,9 +218,7 @@ export function renderEstimateSummary(state) {
             el(
               "p",
               { class: "small" },
-              hasBudget
-                ? "Your budget or credits cover only the leading sections. The remaining sections are not rendered."
-                : "Your available credits cover only the leading sections. The remaining sections are not rendered.",
+              "Your budget covers only the leading sections. The remaining sections are not rendered.",
             ),
           ),
         )
@@ -258,20 +229,15 @@ export function renderEstimateSummary(state) {
       el(
         "span",
         {},
-        `Full paper: ${formatDuration(document?.totals?.seconds)} · ${formatCredits(fullCredits)} ${creditUnit(fullCredits)}`,
+        `Full paper: ${formatDuration(document?.totals?.seconds)}`,
       ),
       el(
         "span",
         {},
         hasBudget
           ? `Budget: ${formatMinutes(Number(state.options.maxMinutes) * 60)}`
-          : "Budget: all available credits",
+          : "Budget: the whole paper",
       ),
-    ),
-    el(
-      "p",
-      { class: "form-note" },
-      "Credits will only be expended after a successful conversion.",
     ),
   );
 }
@@ -282,7 +248,6 @@ export function renderEstimateSummary(state) {
  */
 export function renderConvertButton(state) {
   const estimate = state.estimate;
-  const credits = estimate?.selection?.selected_credits;
   const disabled =
     !estimate ||
     state.estimateBusy ||
@@ -308,13 +273,6 @@ export function renderConvertButton(state) {
       ? el("span", { class: "spinner", "aria-hidden": "true" })
       : icon("play"),
     label,
-    credits != null
-      ? el(
-          "span",
-          { class: "convert-button__cost" },
-          `${formatCredits(credits)} ${creditUnit(credits)}`,
-        )
-      : null,
   );
 }
 
@@ -323,11 +281,7 @@ export function renderConvertButton(state) {
  * @returns {HTMLElement}
  */
 export function renderOptions(state) {
-  const account = state.account;
   const capabilities = state.capabilities;
-  const secondsPerCredit = Number(capabilities?.seconds_per_credit ?? 600);
-  const available = Number(account?.available_credits ?? 0);
-  const maxMinutes = (available * secondsPerCredit) / 60;
   const noVoices =
     state.voices.length === 0 &&
     !(capabilities?.languages ?? []).some(
@@ -348,15 +302,8 @@ export function renderOptions(state) {
         el(
           "p",
           { class: "card-lede" },
-          "Choose how the paper sounds and how much of it your credits should cover. The estimate is free.",
+          "Choose how the paper sounds; the estimate shows the expected duration.",
         ),
-      ),
-      el(
-        "span",
-        { class: "chip chip--accent" },
-        available > 0
-          ? `${formatCredits(available)} ${creditUnit(available)}`
-          : "No credits",
       ),
     ),
     noVoices
@@ -403,18 +350,15 @@ export function renderOptions(state) {
           inputmode: "decimal",
           min: "0.5",
           step: "0.5",
-          max: maxMinutes > 0 ? maxMinutes.toFixed(1) : undefined,
           value: state.options.maxMinutes,
-          placeholder: "All available",
+          placeholder: "Whole paper",
           "data-option": "maxMinutes",
           "data-focus-key": "max-minutes",
         }),
         el(
           "span",
           { class: "field__hint" },
-          available > 0
-            ? `Available: ${formatMinutes(available * secondsPerCredit)}. Leave empty to use all of it.`
-            : "No credits are available. The estimate will explain the minimum.",
+          "Optional. Leave empty to convert the whole paper.",
         ),
       ),
     ),

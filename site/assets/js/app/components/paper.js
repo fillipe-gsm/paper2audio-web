@@ -1,8 +1,6 @@
 import { el } from "../dom.js";
 import { feedbackUrl } from "../feedback-link.js";
 import {
-  creditUnit,
-  formatCredits,
   formatDateTime,
   formatDuration,
   kindLabel,
@@ -43,11 +41,6 @@ export function renderPaper(state) {
           { class: "section-meta" },
           el("span", {}, `p. ${section.start_page}–${section.end_page}`),
           el("span", {}, formatDuration(section.seconds)),
-          el(
-            "span",
-            {},
-            `${formatCredits(section.credits)} ${creditUnit(section.credits)}`,
-          ),
         ),
       ),
       el(
@@ -140,12 +133,6 @@ export function renderPaper(state) {
       el(
         "li",
         { class: "meta-item" },
-        el("strong", {}, formatCredits(document.totals?.credits)),
-        creditUnit(document.totals?.credits),
-      ),
-      el(
-        "li",
-        { class: "meta-item" },
         "available until ",
         el("strong", {}, formatDateTime(document.expires_at)),
       ),
@@ -179,7 +166,7 @@ export function renderPaper(state) {
         { class: "muted small" },
         estimate
           ? "Selected sections are read; the rest are not rendered."
-          : "The estimate below decides which sections fit your credits.",
+          : "The estimate below shows what the conversion will cover.",
       ),
     ),
     sections.length > 0
@@ -197,7 +184,7 @@ export function renderPaper(state) {
         },
         "Something wrong with the extraction?",
       ),
-      " Reports help us fix bad sections before you spend credits.",
+      " Reports help us fix bad sections before you convert.",
     ),
   );
 }

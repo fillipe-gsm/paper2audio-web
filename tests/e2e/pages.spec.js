@@ -73,7 +73,6 @@ test("every public page has a unique title, description, and one H1", async ({
 
   for (const path of [
     "/",
-    "/pricing/",
     "/about/",
     "/privacy/",
     "/terms/",
@@ -138,7 +137,7 @@ test("the landing page fits a phone viewport", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("the converter boots into the upload step with a credit balance", async ({
+test("the converter boots into the upload step without an account", async ({
   page,
 }) => {
   await installMockApi(page, fullScenario());
@@ -150,7 +149,7 @@ test("the converter boots into the upload step with a credit balance", async ({
       name: "Turn a paper into an audiobook",
     }),
   ).toBeVisible();
-  await expect(page.getByText("Your credits")).toBeVisible();
+  await expect(page.getByText("Your credits")).toHaveCount(0);
   await expect(page.getByText("0.42")).toHaveCount(0);
   await expect(page.getByText(/10 uploads per day/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Analyze PDF" })).toBeDisabled();

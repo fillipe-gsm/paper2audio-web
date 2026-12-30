@@ -4,7 +4,7 @@ import { installMockApi, partialScenario } from "../support/mock-api.js";
 
 const PDF = Buffer.from("%PDF-1.4\n% partial fixture\n%%EOF\n");
 
-test("a credit-clamped job is presented as a partial conversion", async ({
+test("a budget-clamped job is presented as a partial conversion", async ({
   page,
 }) => {
   await installMockApi(page, partialScenario());

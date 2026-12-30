@@ -22,8 +22,8 @@ afterEach(() => {
 
 describe("apiUrl", () => {
   it("keeps same-origin paths root-relative", () => {
-    expect(apiUrl("/v1/account")).toBe("/v1/account");
-    expect(apiUrl("v1/account")).toBe("/v1/account");
+    expect(apiUrl("/v1/voices")).toBe("/v1/voices");
+    expect(apiUrl("v1/voices")).toBe("/v1/voices");
   });
 });
 
@@ -31,42 +31,19 @@ describe("request", () => {
   it("returns parsed JSON and sends same-origin credentials", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
-        anonymous: true,
-        email: null,
-        free_credits_remaining: 1,
-        purchased_credits: 0,
-        available_credits: 1,
-        credits_per_day: 1,
-        max_pending_jobs: null,
-        resets_at: "2026-01-02T00:00:00.000Z",
+        voices: [{ id: "af_heart", name: "Heart", language: "en_US" }],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const account = await api.account();
+    const catalog = await api.voices();
 
-    expect(account.available_credits).toBe(1);
+    expect(catalog.voices[0].id).toBe("af_heart");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/v1/account",
+      "/v1/voices",
       expect.objectContaining({
         credentials: "same-origin",
         method: "GET",
-      }),
-    );
-  });
-
-  it("posts to logout and accepts an empty response", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(api.logout()).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/auth/logout",
-      expect.objectContaining({
-        credentials: "same-origin",
-        method: "POST",
       }),
     );
   });
@@ -78,13 +55,13 @@ describe("request", () => {
         jsonResponse(
           {
             error: {
-              code: "insufficient_credits",
-              message: "No credits for even the first section.",
+              code: "invalid_pdf",
+              message: "This PDF has no text layer.",
               retryable: false,
-              details: { available_credits: 0 },
+              details: { pages: 0 },
             },
           },
-          402,
+          422,
         ),
       ),
     );
@@ -92,10 +69,10 @@ describe("request", () => {
     await expect(api.estimate("doc_a", { voice: "af_heart", maxSeconds: null }))
       .rejects.toMatchObject({
         name: "ApiError",
-        status: 402,
-        code: "insufficient_credits",
+        status: 422,
+        code: "invalid_pdf",
         retryable: false,
-        details: { available_credits: 0 },
+        details: { pages: 0 },
       });
   });
 

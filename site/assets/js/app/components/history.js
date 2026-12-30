@@ -1,7 +1,5 @@
 import { el } from "../dom.js";
 import {
-  creditUnit,
-  formatCredits,
   formatDateTime,
   formatDuration,
   formatRelative,
@@ -200,13 +198,6 @@ export function renderHistoryDialog(state) {
                     "span",
                     {},
                     formatDuration(record.job.result.duration_seconds),
-                  )
-                : null,
-              record.job?.charged_credits != null
-                ? el(
-                    "span",
-                    {},
-                    `${formatCredits(record.job.charged_credits)} ${creditUnit(record.job.charged_credits)}`,
                   )
                 : null,
               record.pdf

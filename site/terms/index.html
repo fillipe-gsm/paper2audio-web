@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: accounts, content, acceptable use, credits, and retention."
+      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: content, acceptable use, and availability."
     />
     <meta name="theme-color" content="#f5f0e6" />
     <title>Terms of use · Paper to Audio</title>
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Terms of use · Paper to Audio" />
     <meta
       property="og:description"
-      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: accounts, content, acceptable use, credits, and retention."
+      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: content, acceptable use, and availability."
     />
     <meta property="og:url" content="https://paper2audio.dev/terms/" />
     <meta
@@ -34,7 +34,7 @@
     <meta name="twitter:title" content="Terms of use · Paper to Audio" />
     <meta
       name="twitter:description"
-      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: accounts, content, acceptable use, credits, and retention."
+      content="Terms of use for Paper to Audio, a public beta that turns scientific PDFs into chaptered audiobooks: content, acceptable use, and availability."
     />
     <meta
       name="twitter:image"
@@ -72,12 +72,8 @@
 
         <nav class="header-nav" aria-label="Primary">
           <a class="nav-link" href="/">Home</a>
-          <a class="nav-link" href="/pricing/">Pricing</a>
           <a class="nav-link" href="/app/">Converter</a>
           <a class="nav-link" href="/feedback/">Feedback</a>
-          <a class="nav-link" href="/login?next=/terms/" data-auth-link>
-            Sign in
-          </a>
         </nav>
 
         <div class="header-actions">
@@ -92,7 +88,7 @@
       <header class="legal-header">
         <p class="eyebrow">Legal</p>
         <h1>Terms of use</h1>
-        <p class="legal-updated">Last updated: December 22, 2026</p>
+        <p class="legal-updated">Last updated: December 30, 2026</p>
         <p class="legal-lede">
           These terms describe the rules for using Paper to Audio, a public beta
           that turns scientific PDFs into audio.
@@ -106,16 +102,15 @@
             Paper to Audio is a free public beta provided as-is. Features, limits,
             and availability may change, and the beta may be paused or ended. We
             currently plan to give at least two weeks' notice before ending the
-            beta. Paid credit packs are not available during the beta.
+            beta, and it is free to use.
           </p>
         </section>
 
-        <section aria-labelledby="terms-accounts">
-          <h2 id="terms-accounts">2. Accounts and sign-in</h2>
+        <section aria-labelledby="terms-no-accounts">
+          <h2 id="terms-no-accounts">2. No accounts</h2>
           <p>
-            You can use the converter without an account. Sign-in with Google or
-            GitHub is optional. If you use it, you are responsible for activity
-            on your account and must also follow the provider's terms.
+            The converter works without an account. There is nothing to sign up
+            for, and we do not maintain user accounts.
           </p>
         </section>
 
@@ -140,12 +135,11 @@
           </p>
         </section>
 
-        <section aria-labelledby="terms-credits">
-          <h2 id="terms-credits">5. Credits and pricing</h2>
+        <section aria-labelledby="terms-pricing">
+          <h2 id="terms-pricing">5. Pricing</h2>
           <p>
-            The beta includes a free daily credit allowance. Credits cannot be
-            purchased yet. Free credits have no cash value, do not roll over, and
-            may change during the beta.
+            The beta is free. There are no paid tiers, packs, or subscriptions;
+            if that ever changes, these terms will be updated first.
           </p>
         </section>
 
@@ -153,8 +147,9 @@
           <h2 id="terms-availability">6. Availability and retention</h2>
           <p>
             The service is provided without an availability guarantee. Uploaded
-            PDFs, extracted text, and generated audio are set to expire 7 days
-            after upload; download any audio you want to keep. We may remove
+            PDFs are processed temporarily to extract text and sections and are
+            not stored on the server afterwards; converted audio is kept in your
+            browser, so download anything you want to keep. We may remove
             content that violates these terms or risks the service.
           </p>
         </section>
@@ -213,13 +208,11 @@
 
     <footer class="site-footer">
       <div class="site-footer__inner">
-        <p>Paper to Audio · <strong>Public beta</strong> · free daily allowance</p>
+        <p>Paper to Audio · <strong>Public beta</strong> · free to use</p>
         <p>
           <a href="/">Home</a>
           <span aria-hidden="true"> · </span>
           <a href="/about/">About</a>
-          <span aria-hidden="true"> · </span>
-          <a href="/pricing/">Packs after beta</a>
           <span aria-hidden="true"> · </span>
           <a href="/app/">Converter</a>
           <span aria-hidden="true"> · </span>
@@ -239,6 +232,5 @@
       data-analytics-loader
       data-website-id="__UMAMI_WEBSITE_ID__"
     ></script>
-    <script type="module" src="/assets/js/auth-nav.js"></script>
   </body>
 </html>

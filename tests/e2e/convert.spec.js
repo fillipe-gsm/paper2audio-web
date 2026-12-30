@@ -21,7 +21,7 @@ test("upload, estimate, convert, download, and history", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Review your paper" }),
   ).toBeVisible();
   await expect(page.getByText("Deep learning for tiny datasets").first()).toBeVisible();
-  await expect(page.getByText("Full paper: 9m · 0.9 credits")).toBeVisible();
+  await expect(page.getByText("Full paper: 9m", { exact: true })).toBeVisible();
   await expect(page.getByText("3 of 3", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /Start conversion/ }).click();

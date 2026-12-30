@@ -6,7 +6,6 @@ const OG_IMAGE_ALT =
   "Paper to Audio — turn scientific papers into chaptered audiobooks";
 const PUBLIC_PAGES = [
   ["/", `${SITE}/`],
-  ["/pricing/", `${SITE}/pricing/`],
   ["/about/", `${SITE}/about/`],
   ["/privacy/", `${SITE}/privacy/`],
   ["/terms/", `${SITE}/terms/`],
@@ -19,9 +18,9 @@ test("the sitemap lists the indexable public pages", async ({ request }) => {
 
   const xml = await response.text();
   expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
-  expect(xml.match(/<loc>/g) ?? []).toHaveLength(5);
+  expect(xml.match(/<loc>/g) ?? []).toHaveLength(4);
 
-  for (const path of ["/", "/pricing/", "/about/", "/privacy/", "/terms/"]) {
+  for (const path of ["/", "/about/", "/privacy/", "/terms/"]) {
     expect(xml).toContain(`<loc>${SITE}${path}</loc>`);
   }
 

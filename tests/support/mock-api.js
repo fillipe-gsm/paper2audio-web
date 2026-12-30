@@ -22,24 +22,12 @@ function clone(value) {
 }
 
 /**
- * A full conversion: the account can afford the whole paper.
- * @returns {{ capabilities: any, account: any, voices: any, document: any, estimate: any, jobs: any[] }}
+ * A full conversion: the whole paper fits the budget.
+ * @returns {{ capabilities: any, voices: any, document: any, estimate: any, jobs: any[] }}
  */
 export function fullScenario() {
-  const account = {
-    ...fixture("account.json"),
-    anonymous: true,
-    email: null,
-    free_credits_remaining: 1,
-    purchased_credits: 0,
-    available_credits: 1,
-    credits_per_day: 1,
-    max_pending_jobs: null,
-  };
-
   return {
     capabilities: clone(fixture("capabilities.json")),
-    account,
     voices: clone(fixture("voices.json")),
     document: clone(fixture("document.json")),
     estimate: clone(fixture("estimate.json")),
@@ -52,8 +40,8 @@ export function fullScenario() {
 }
 
 /**
- * A credit-clamped conversion: two of three sections fit.
- * @returns {{ capabilities: any, account: any, voices: any, document: any, estimate: any, jobs: any[] }}
+ * A budget-clamped conversion: two of three sections fit.
+ * @returns {{ capabilities: any, voices: any, document: any, estimate: any, jobs: any[] }}
  */
 export function partialScenario() {
   const estimate = clone(fixture("estimate.json"));
@@ -83,7 +71,6 @@ export function partialScenario() {
 
   return {
     capabilities: clone(fixture("capabilities.json")),
-    account: clone(fixture("account.json")),
     voices: clone(fixture("voices.json")),
     document: clone(fixture("document.json")),
     estimate,
@@ -107,22 +94,18 @@ async function json(route, jsonBody, status = 200, headers = {}) {
 
 /**
  * Install a deterministic fake of the paper-to-audio API on a Playwright page.
- * The real server is not started for these tests; uploads, polling, downloads,
- * and account refreshes all stay inside the browser.
+ * The real server is not started for these tests; uploads, polling, and
+ * downloads all stay inside the browser.
  *
  * @param {import("@playwright/test").Page} page
- * @param {{ capabilities?: any, account?: any, voices?: any, document?: any, estimate?: any, jobs?: any[] }} scenario
+ * @param {{ capabilities?: any, voices?: any, document?: any, estimate?: any, jobs?: any[] }} scenario
  * @returns {Promise<{ requests: string[], feedbacks: any[] }>}
  */
 export async function installMockApi(page, scenario) {
   const now = Date.now();
   const expiresAt = new Date(now + 7 * 86_400_000).toISOString();
-  const resetsAt = new Date(now);
-  resetsAt.setUTCHours(24, 0, 0, 0);
-
   const state = {
     capabilities: scenario.capabilities ?? clone(fixture("capabilities.json")),
-    account: scenario.account ?? clone(fixture("account.json")),
     voices: scenario.voices ?? clone(fixture("voices.json")),
     document: scenario.document ?? clone(fixture("document.json")),
     estimate: scenario.estimate ?? clone(fixture("estimate.json")),
@@ -131,7 +114,6 @@ export async function installMockApi(page, scenario) {
     feedbacks: [],
   };
   state.document.expires_at = expiresAt;
-  state.account.resets_at = resetsAt.toISOString();
   for (const job of state.jobs) job.expires_at = expiresAt;
   const requests = [];
 
@@ -145,10 +127,6 @@ export async function installMockApi(page, scenario) {
     try {
       if (method === "GET" && path === "/v1/capabilities") {
         return await json(route, state.capabilities);
-      }
-
-      if (method === "GET" && path === "/v1/account") {
-        return await json(route, state.account);
       }
 
       if (method === "GET" && path === "/v1/voices") {

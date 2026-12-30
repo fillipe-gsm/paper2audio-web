@@ -207,7 +207,7 @@ export function renderJob(state) {
         "span",
         { class: "muted small" },
         job.partial
-          ? "Only the sections covered by your credits are included."
+          ? "Only the sections covered by your budget are included."
           : "Sections are processed in reading order.",
       ),
     ),

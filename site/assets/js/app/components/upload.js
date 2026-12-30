@@ -67,10 +67,7 @@ export function renderUpload(state) {
   const file = upload.file;
   const maxMb = capabilities?.max_upload_mb ?? 50;
   const maxPages = capabilities?.max_pages ?? 60;
-  const uploadLimit =
-    state.account?.anonymous === false
-      ? (capabilities?.max_uploads_per_day ?? 20)
-      : (capabilities?.max_anonymous_uploads_per_day ?? 10);
+  const uploadLimit = capabilities?.max_uploads_per_day ?? 10;
   const disabled = upload.active;
   const progressPercent = formatPercent(upload.progress);
 
@@ -95,11 +92,6 @@ export function renderUpload(state) {
           { class: "card-lede" },
           "Upload a text-based PDF. We detect the title, sections, and references, then read the sections aloud with a human-like voice.",
         ),
-      ),
-      el(
-        "span",
-        { class: "chip chip--accent" },
-        state.account?.anonymous === false ? "Signed in" : "Anonymous friendly",
       ),
     ),
     el(

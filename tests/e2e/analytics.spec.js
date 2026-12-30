@@ -15,7 +15,6 @@ test("every page includes the analytics loader and stays disabled without a webs
   for (const path of [
     "/",
     "/about/",
-    "/pricing/",
     "/feedback/",
     "/privacy/",
     "/terms/",

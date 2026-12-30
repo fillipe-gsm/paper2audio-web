@@ -8,8 +8,6 @@
  */
 
 const PLACEHOLDER = "__UMAMI_WEBSITE_ID__";
-const SIGN_IN_PENDING_KEY = "paper-to-audio.sign-in-pending";
-const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_QUEUED_EVENTS = 50;
 
 /** @type {Array<{ name: string, data?: Record<string, any> }>} */
@@ -67,44 +65,6 @@ export function track(name, data) {
 }
 
 /**
- * Remember that a visitor clicked a sign-in link. OAuth leaves the site, so
- * the completed sign-in is reported when the visitor returns authenticated.
- *
- * @returns {void}
- */
-function markSignInPending() {
-  try {
-    window.sessionStorage.setItem(SIGN_IN_PENDING_KEY, String(Date.now()));
-  } catch {
-    // Storage can be unavailable in private browsing; sign-in still works.
-  }
-}
-
-/**
- * Report a completed sign-in when the browser is returning from OAuth.
- *
- * @param {any} account
- * @returns {void}
- */
-export function trackSignInIfPending(account) {
-  if (!enabled || !account || account.anonymous !== false) return;
-  try {
-    const raw = window.sessionStorage.getItem(SIGN_IN_PENDING_KEY);
-    if (!raw) return;
-    window.sessionStorage.removeItem(SIGN_IN_PENDING_KEY);
-    const startedAt = Number(raw);
-    if (
-      Number.isFinite(startedAt) &&
-      Date.now() - startedAt <= SIGN_IN_WINDOW_MS
-    ) {
-      track("sign-in");
-    }
-  } catch {
-    // Ignore unavailable storage.
-  }
-}
-
-/**
  * @param {MouseEvent} event
  * @returns {void}
  */
@@ -124,8 +84,6 @@ function handleClick(event) {
 
   if (url.pathname === "/app" || url.pathname === "/app/") {
     track("open-converter");
-  } else if (url.pathname === "/login") {
-    markSignInPending();
   }
 }
 

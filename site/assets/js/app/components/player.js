@@ -2,9 +2,7 @@ import { api } from "../api.js";
 import { el } from "../dom.js";
 import { feedbackUrl } from "../feedback-link.js";
 import {
-  creditUnit,
   formatBytes,
-  formatCredits,
   formatDateTime,
   formatDuration,
 } from "../format.js";
@@ -114,7 +112,7 @@ function renderFailed(state) {
       el(
         "p",
         { class: "form-note" },
-        "If no audio was produced, the credit reservation is refunded at settlement.",
+        "No payment or balance is involved: failed conversions simply cost nothing.",
       ),
       el(
         "div",
@@ -306,16 +304,6 @@ export function renderResult(state) {
             "span",
             { class: "stat__value" },
             formatDuration(job.result?.duration_seconds ?? job.rendered_seconds),
-          ),
-        ),
-        el(
-          "div",
-          { class: "stat" },
-          el("span", { class: "stat__label" }, "Charged"),
-          el(
-            "span",
-            { class: "stat__value" },
-            `${formatCredits(job.charged_credits)} ${creditUnit(job.charged_credits)}`,
           ),
         ),
         el(

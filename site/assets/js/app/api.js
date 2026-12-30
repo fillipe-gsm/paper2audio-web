@@ -2,7 +2,6 @@ import { config } from "./config.js";
 
 /**
  * @typedef {import("./api-schema.js").components["schemas"]["Capabilities"]} Capabilities
- * @typedef {import("./api-schema.js").components["schemas"]["AccountResponse"]} AccountResponse
  * @typedef {import("./api-schema.js").components["schemas"]["VoicesResponse"]} VoicesResponse
  * @typedef {import("./api-schema.js").components["schemas"]["DocumentResponse"]} DocumentResponse
  * @typedef {import("./api-schema.js").components["schemas"]["EstimateResponse"]} EstimateResponse
@@ -311,12 +310,6 @@ export async function fetchAudio(jobId, format) {
 export const api = {
   /** @returns {Promise<Capabilities>} */
   capabilities: () => request("/v1/capabilities"),
-
-  /** @returns {Promise<AccountResponse>} */
-  account: () => request("/v1/account"),
-
-  /** @returns {Promise<null>} */
-  logout: () => request("/auth/logout", { method: "POST" }),
 
   /** @returns {Promise<VoicesResponse>} */
   voices: () => request("/v1/voices"),

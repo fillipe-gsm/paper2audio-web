@@ -26,34 +26,6 @@ export function formatDuration(seconds) {
 }
 
 /**
- * Credits are small numbers. Three decimals for sub-0.1 values keeps a short
- * paper from looking free; two decimals is enough above that.
- *
- * @param {number | null | undefined} value
- * @returns {string}
- */
-export function formatCredits(value) {
-  if (value == null) return "—";
-  const number = Number(value);
-  if (!Number.isFinite(number)) return "—";
-
-  const maximumFractionDigits =
-    number !== 0 && Math.abs(number) < 0.1 ? 3 : 2;
-  return new Intl.NumberFormat(NUMBER_LOCALE, {
-    maximumFractionDigits,
-  }).format(number);
-}
-
-/**
- * @param {number | null | undefined} value
- * @returns {"credit" | "credits"}
- */
-export function creditUnit(value) {
-  const number = Math.abs(Number(value));
-  return number === 1 ? "credit" : "credits";
-}
-
-/**
  * @param {number | null | undefined} bytes
  * @returns {string}
  */

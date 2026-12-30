@@ -72,12 +72,8 @@
 
         <nav class="header-nav" aria-label="Primary">
           <a class="nav-link" href="/">Home</a>
-          <a class="nav-link" href="/pricing/">Pricing</a>
           <a class="nav-link" href="/app/">Converter</a>
           <a class="nav-link" href="/feedback/">Feedback</a>
-          <a class="nav-link" href="/login?next=/privacy/" data-auth-link>
-            Sign in
-          </a>
         </nav>
 
         <div class="header-actions">
@@ -92,7 +88,7 @@
       <header class="legal-header">
         <p class="eyebrow">Legal</p>
         <h1>Privacy policy</h1>
-        <p class="legal-updated">Last updated: December 22, 2026</p>
+        <p class="legal-updated">Last updated: December 30, 2026</p>
         <p class="legal-lede">
           Paper to Audio is a public beta for turning scientific PDFs into audio.
           This page explains what the service stores, why it stores it, and how
@@ -105,29 +101,30 @@
           <h2 id="privacy-collect">What we collect</h2>
           <ul>
             <li>
-              <strong>Anonymous visitors.</strong>
-              We store your IP address to apply daily credit and upload limits,
-              queue limits, feedback limits, and basic abuse prevention.
+              <strong>No accounts.</strong>
+              The converter works entirely without sign-in. There is no account
+              database and no session cookie.
             </li>
             <li>
-              <strong>Signed-in users.</strong>
-              If you sign in with Google or GitHub, we receive your email
-              address and display name from that provider. We also store your
-              account and credit records. We do not receive or store your
-              provider password.
+              <strong>Uploaded papers.</strong>
+              When you upload a PDF, the service extracts the text and detected
+              sections in temporary files that are deleted when the request
+              finishes. Uploaded files and extracted text are not stored on the
+              server afterwards.
             </li>
             <li>
-              <strong>Uploaded papers and conversions.</strong>
-              When you upload a PDF, we store the file, extracted text, detected
-              sections, job metadata, and generated audio so we can convert it
-              and show your result.
+              <strong>Usage log.</strong>
+              Each extraction attempt records the timestamp, the outcome, the
+              upload size, the page count, and how long the extraction took. It
+              deliberately does not record IP addresses, filenames, paper
+              titles, or document text.
             </li>
             <li>
               <strong>Feedback reports.</strong>
               If you submit a report, we store the report stage, category,
-              optional comment, optional contact, document or job id, your IP or
-              account key, and the extraction version. Reports may be kept after
-              the document is deleted so we can track quality over time.
+              optional comment, optional contact, document or job id, and the
+              extraction version. Reports may be kept after the conversion so
+              we can track quality over time.
             </li>
             <li>
               <strong>Local browser history.</strong>
@@ -139,19 +136,13 @@
               <strong>Anonymous analytics.</strong>
               We use a self-hosted, cookie-less Umami analytics instance to
               count page views and anonymous interaction events such as opening
-              the converter, starting an upload, finishing a conversion,
-              signing in, sending feedback, and playing the demo sample. It
-              records the page URL, referrer, browser language, screen size,
-              and event names/values; it does not set cookies, build a
-              cross-site profile, or collect document contents. Visitors who
-              send Do Not Track are not tracked, and you can opt out in your
-              browser by setting <code>umami.disabled = "1"</code> in local
-              storage.
-            </li>
-            <li>
-              <strong>Session cookie.</strong>
-              When you sign in, we use a signed session cookie to complete
-              sign-in and keep you signed in. We do not use advertising cookies.
+              the converter, starting an upload, finishing a conversion, sending
+              feedback, and playing the demo sample. It records the page URL,
+              referrer, browser language, screen size, and event names/values;
+              it does not set cookies, build a cross-site profile, or collect
+              document contents. Visitors who send Do Not Track are not
+              tracked, and you can opt out in your browser by setting
+              <code>umami.disabled = "1"</code> in local storage.
             </li>
           </ul>
         </section>
@@ -159,10 +150,10 @@
         <section aria-labelledby="privacy-use">
           <h2 id="privacy-use">How we use it</h2>
           <p>
-            We use this information to run the converter, manage credits and
-            limits, keep accounts signed in, investigate abuse, fix extraction
-            and audio problems, and understand whether the beta is working. We
-            do not sell personal data or use it for advertising.
+            We use this information to run the converter, apply short-lived
+            rate limits for abuse prevention (applied in memory, not stored),
+            fix extraction and audio problems, and understand whether the beta
+            is working. We do not sell personal data or use it for advertising.
           </p>
         </section>
 
@@ -170,30 +161,22 @@
           <h2 id="privacy-retention">How long we keep it</h2>
           <ul>
             <li>
-              <strong>PDFs, extracted text, and audio.</strong>
-              Uploaded PDFs, extracted text, job records, and generated audio
-              are set to expire <strong>7 days after upload</strong>. Our
-              retention sweep removes expired documents and their files. You
-              can also delete a document from the converter sooner.
+              <strong>Uploaded papers.</strong>
+              Temporary copies used during extraction are deleted when the
+              request finishes. The extracted sections are returned to your
+              browser and are not kept on the server.
             </li>
             <li>
-              <strong>Accounts.</strong>
-              Your email address, display name, and account records are kept
-              while your account exists. Self-serve account deletion is not
-              available yet; email
-              <a href="mailto:paper2audio@atomicmail.io"
-                >paper2audio@atomicmail.io</a
-              >
-              if you need help with an account.
+              <strong>Local history.</strong>
+              PDF and audio snapshots in your browser stay until you delete
+              them or clear them with “Forget this device.”
             </li>
             <li>
               <strong>Feedback and analytics.</strong>
-              Feedback reports may be kept after the 7-day document window. We
-              also keep limited job analytics (status, timings, extraction
-              version, document and job ids, and an account id for signed-in
-              jobs) to monitor quality and reliability. Anonymous visitor
-              analytics events are kept in the self-hosted Umami database so we
-              can review channel and conversion performance.
+              Feedback reports may be kept beyond the conversion itself. We
+              also keep limited usage statistics (outcome, sizes, page counts,
+              durations) in the privacy-safe usage log, and anonymous visitor
+              analytics events in the self-hosted Umami database.
             </li>
             <li>
               <strong>Operational logs.</strong>
@@ -204,29 +187,21 @@
         </section>
 
         <section aria-labelledby="privacy-providers">
-          <h2 id="privacy-providers">Third-party sign-in</h2>
+          <h2 id="privacy-providers">Third-party services</h2>
           <p>
-            Sign-in is handled by Google or GitHub, depending on the button you
-            choose. Those providers process your credentials under their own
-            privacy policies. We only receive the account details needed to
-            create and sign in to your Paper to Audio account.
-          </p>
-          <p>
-            Our use of information received from Google APIs adheres to the
-            <a
-              href="https://developers.google.com/terms/api-services-user-data-policy"
-              rel="noreferrer"
-              >Google API Services User Data Policy</a
-            >, including the Limited Use requirements.
+            The service is reached through Cloudflare, which terminates TLS and
+            forwards requests to the server. Cloudflare processes connection
+            metadata (such as IP addresses) transiently as part of serving the
+            site. Analytics are self-hosted; no analytics or advertising
+            scripts are loaded from third parties.
           </p>
         </section>
 
         <section aria-labelledby="privacy-choices">
           <h2 id="privacy-choices">Your choices</h2>
           <p>
-            You can use the converter without an account. You can delete a
-            document from the server or use “Forget this device” to clear local
-            history. To ask about your data or request account help, email
+            You can use the converter without an account. You can use “Forget
+            this device” to clear local history. To ask about your data, email
             <a href="mailto:paper2audio@atomicmail.io"
               >paper2audio@atomicmail.io</a
             >
@@ -247,13 +222,11 @@
 
     <footer class="site-footer">
       <div class="site-footer__inner">
-        <p>Paper to Audio · <strong>Public beta</strong> · free daily allowance</p>
+        <p>Paper to Audio · <strong>Public beta</strong> · free to use</p>
         <p>
           <a href="/">Home</a>
           <span aria-hidden="true"> · </span>
           <a href="/about/">About</a>
-          <span aria-hidden="true"> · </span>
-          <a href="/pricing/">Packs after beta</a>
           <span aria-hidden="true"> · </span>
           <a href="/app/">Converter</a>
           <span aria-hidden="true"> · </span>
@@ -273,6 +246,5 @@
       data-analytics-loader
       data-website-id="__UMAMI_WEBSITE_ID__"
     ></script>
-    <script type="module" src="/assets/js/auth-nav.js"></script>
   </body>
 </html>

@@ -2,12 +2,8 @@ import { api } from "./api.js";
 import { createActions, initialState, viewOf } from "./flow.js";
 import { createStore } from "./state.js";
 import { el, focusSoon, qs, qsa } from "./dom.js";
-import { formatCredits } from "./format.js";
 import { icon } from "./icons.js";
-import {
-  renderAccountCard,
-  renderHeader as renderHeaderContent,
-} from "./components/credits.js";
+import { renderHeader } from "./components/header.js";
 import { renderUpload } from "./components/upload.js";
 import { renderPaper } from "./components/paper.js";
 import {
@@ -76,7 +72,6 @@ function mainKey(state) {
         state.estimate.voice,
         state.estimate.selection?.selected_sections,
         state.estimate.selection?.selected_seconds,
-        state.estimate.selection?.selected_credits,
         state.estimate.selection?.truncated,
         state.estimate.selection?.stops_after,
       ].join(":")
@@ -91,7 +86,6 @@ function mainKey(state) {
     (state.job?.sections ?? []).map((section) => section.status).join(","),
     state.upload.file?.name ?? "",
     state.upload.active ? "1" : "0",
-    state.account?.available_credits ?? "",
     estimateSignature,
     state.estimateBusy ? "1" : "0",
     state.jobStarting ? "1" : "0",
@@ -171,18 +165,6 @@ function renderAlerts(state) {
                     : "Try again",
                 )
               : null,
-            error.code === "insufficient_credits" ||
-            error.code === "free_tier_exhausted"
-              ? el(
-                  "button",
-                  {
-                    class: "button button--secondary button--small",
-                    type: "button",
-                    "data-action": "refresh-account",
-                  },
-                  "Refresh balance",
-                )
-              : null,
             el(
               "button",
               {
@@ -245,10 +227,6 @@ function errorMessage(error) {
  */
 function errorTitle(error) {
   switch (error.code) {
-    case "insufficient_credits":
-      return "Not enough credits";
-    case "free_tier_exhausted":
-      return "Free tier used up for today";
     case "payload_too_large":
       return "File too large";
     case "invalid_pdf":
@@ -455,7 +433,6 @@ function syncDynamic(state) {
  */
 function renderAsideContent(state) {
   return [
-    renderAccountCard(state),
     renderHistoryPreview(state),
     el(
       "section",
@@ -472,7 +449,7 @@ function renderAsideContent(state) {
         el(
           "li",
           {},
-          el("span", {}, el("strong", {}, "Review and budget."), "The estimate is free. Credits are only expended after a successful conversion."),
+          el("span", {}, el("strong", {}, "Review and convert."), "The estimate shows the expected duration before you start."),
         ),
         el(
           "li",
@@ -488,19 +465,10 @@ function renderAsideContent(state) {
  * @param {any} state
  */
 function syncHeader(state) {
-  const key = [
-    state.boot,
-    state.account?.available_credits,
-    state.account?.free_credits_remaining,
-    state.account?.purchased_credits,
-    state.account?.resets_at,
-    state.account?.anonymous,
-    state.account?.email,
-    state.history.length,
-  ].join("|");
+  const key = [state.boot, state.history.length].join("|");
   if (key === lastHeaderKey) return;
   lastHeaderKey = key;
-  headerRoot.replaceChildren(renderHeaderContent(state));
+  headerRoot.replaceChildren(renderHeader(state));
 }
 
 /**
@@ -516,12 +484,6 @@ function syncAside(state) {
   }
 
   const key = [
-    state.account?.available_credits,
-    state.account?.free_credits_remaining,
-    state.account?.purchased_credits,
-    state.account?.resets_at,
-    state.account?.anonymous,
-    state.account?.email,
     state.capabilities?.retention_days,
     state.history
       .map((record) => `${record.documentId}:${record.updatedAt}:${record.job?.status ?? ""}`)
@@ -664,15 +626,12 @@ async function handleClick(event) {
 
     case "convert": {
       const selection = state.estimate?.selection;
-      const cost = selection
-        ? formatCredits(selection.selected_credits)
-        : "the quoted amount";
       const partial = selection?.truncated
         ? " This will be a partial conversion; the remaining sections are not rendered."
         : "";
       const confirmed = await askConfirm({
         title: "Start the conversion?",
-        message: `${selection?.selected_sections ?? "The selected"} sections will be rendered for ${cost} credits. Credits are reserved when the job starts.${partial}`,
+        message: `${selection?.selected_sections ?? "The selected"} sections will be rendered.${partial}`,
         confirmLabel: "Start conversion",
       });
       if (confirmed) await actions.convert();
@@ -767,21 +726,6 @@ async function handleClick(event) {
 
     case "retry-boot":
       await actions.boot();
-      break;
-
-    case "refresh-account":
-      await actions.refreshAccount();
-      break;
-
-    case "sign-out":
-      if (element instanceof HTMLButtonElement) element.disabled = true;
-      try {
-        await api.logout();
-        window.location.assign("/app/");
-      } catch {
-        if (element instanceof HTMLButtonElement) element.disabled = false;
-        announce("Could not sign out. Please try again.");
-      }
       break;
 
     case "refresh-voices":

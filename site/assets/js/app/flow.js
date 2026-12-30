@@ -1,7 +1,6 @@
-import { track, trackSignInIfPending } from "../analytics.js";
+import { track } from "../analytics.js";
 import { api, ApiError } from "./api.js";
 import { config } from "./config.js";
-import { formatCredits } from "./format.js";
 import { isTerminal, pollJob } from "./poll.js";
 import * as storage from "./storage.js";
 
@@ -30,7 +29,6 @@ import * as storage from "./storage.js";
  * @property {"loading"|"ready"|"error"} boot
  * @property {UiError | null} bootError
  * @property {any | null} capabilities
- * @property {any | null} account
  * @property {any[]} voices
  * @property {any | null} document
  * @property {any | null} estimate
@@ -69,7 +67,6 @@ export function initialState() {
     boot: "loading",
     bootError: null,
     capabilities: null,
-    account: null,
     voices: [],
     document: null,
     estimate: null,
@@ -154,7 +151,7 @@ function parseBudget(maxMinutes) {
       seconds: null,
       valid: false,
       message:
-        "Enter a positive number of minutes, or leave the budget empty to use all available credits.",
+        "Enter a positive number of minutes, or leave the budget empty to convert the whole paper.",
     };
   }
   return { seconds: minutes * 60, valid: true };
@@ -284,15 +281,6 @@ export function createActions(store, options = {}) {
     }
   }
 
-  async function refreshAccount() {
-    try {
-      const account = await api.account();
-      set({ account });
-    } catch {
-      // Keep the last known balance; the next action will surface a real error.
-    }
-  }
-
   /**
    * @param {File | null} file
    * @returns {Promise<boolean>}
@@ -388,7 +376,6 @@ export function createActions(store, options = {}) {
         }
 
         if (isTerminal(job.status) && previous?.status !== job.status) {
-          void refreshAccount();
           if (job.status === "succeeded") {
             track("conversion-complete", {
               partial: Boolean(job.partial),
@@ -409,7 +396,6 @@ export function createActions(store, options = {}) {
       .then((job) => {
         set({ job, cancelRequested: Boolean(job.cancel_requested) });
         void patchRecord({ job, jobId: job.job_id });
-        void refreshAccount();
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -446,34 +432,24 @@ export function createActions(store, options = {}) {
 
       try {
         const capabilities = await api.capabilities();
-        const [accountResult, voiceResult] = await Promise.allSettled([
-          api.account(),
-          api.voices(),
-        ]);
+        const [voiceResult] = await Promise.allSettled([api.voices()]);
 
-        const account =
-          accountResult.status === "fulfilled" ? accountResult.value : null;
         const voices =
           voiceResult.status === "fulfilled"
             ? (voiceResult.value.voices ?? [])
             : [];
-        const accountFailed = accountResult.status !== "fulfilled";
         const voicesFailed = voiceResult.status !== "fulfilled";
 
         set({
           boot: "ready",
           bootError: null,
           capabilities,
-          account,
           voices,
           options: defaultOptions(capabilities, voices),
-          notice: accountFailed
-            ? "Could not load your credit balance. Conversions may still work."
-            : voicesFailed
-              ? "The voice catalog is unavailable right now."
-              : null,
+          notice: voicesFailed
+            ? "The voice catalog is unavailable right now."
+            : null,
         });
-        trackSignInIfPending(account);
         await refreshHistory();
       } catch (error) {
         const uiError = toUiError(
@@ -688,7 +664,6 @@ export function createActions(store, options = {}) {
           estimateBusy: false,
           error: uiError,
         });
-        if (uiError?.status === 402) void refreshAccount();
       }
     },
 
@@ -750,7 +725,7 @@ export function createActions(store, options = {}) {
           cancelRequested: Boolean(job.cancel_requested),
           error: null,
           notice: job.partial
-            ? "The job is starting with the sections your credits cover."
+            ? "The job is starting with the sections your budget covers."
             : "The job is queued.",
         });
         announce("Conversion queued.");
@@ -761,7 +736,6 @@ export function createActions(store, options = {}) {
               "The job is queued, but this browser could not save it to local history. Keep this tab open to follow it.",
           });
         }
-        void refreshAccount();
         startPolling(job.job_id);
       } catch (error) {
         const uiError = toUiError(error, "job", "Could not start the conversion.");
@@ -769,15 +743,14 @@ export function createActions(store, options = {}) {
           idempotencyKey = null;
         }
         set({ jobStarting: false, error: uiError });
-        if (uiError?.status === 402) void refreshAccount();
       }
     },
 
     async retryJob() {
       const prior = store.get().error;
       // A retry after a lost response must send the same Idempotency-Key, or
-      // the server may create a second job and reserve credits twice. A retry
-      // after a finished/failed job is a new job, so it gets a new key.
+      // the server may create a second job. A retry after a finished/failed
+      // job is a new job, so it gets a new key.
       const reuseKey =
         prior?.scope === "job" &&
         (prior.status === 0 ||
@@ -1011,7 +984,6 @@ export function createActions(store, options = {}) {
         actions.scheduleEstimate();
       }
 
-      void refreshAccount();
       announce("Conversion restored.");
     },
 
@@ -1162,8 +1134,6 @@ export function createActions(store, options = {}) {
         });
       }
     },
-
-    refreshAccount,
 
     resumeCurrentJob() {
       const state = store.get();

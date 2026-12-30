@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  creditUnit,
   formatBytes,
-  formatCredits,
   formatDateTime,
   formatDuration,
   formatMinutes,
@@ -32,33 +30,6 @@ describe("formatDuration", () => {
     expect(formatDuration(-1)).toBe("—");
     expect(formatDuration(Number.NaN)).toBe("—");
     expect(formatDuration(null)).toBe("—");
-  });
-});
-
-describe("formatCredits", () => {
-  it("keeps small values visible", () => {
-    expect(formatCredits(0.0165)).toBe("0.017");
-    expect(formatCredits(0.42)).toBe("0.42");
-    expect(formatCredits(0.5)).toBe("0.5");
-  });
-
-  it("rounds larger values to two decimals", () => {
-    expect(formatCredits(1.256)).toBe("1.26");
-    expect(formatCredits(10)).toBe("10");
-  });
-
-  it("handles invalid values", () => {
-    expect(formatCredits(null)).toBe("—");
-    expect(formatCredits(undefined)).toBe("—");
-  });
-});
-
-describe("creditUnit", () => {
-  it("uses the singular for exactly one credit", () => {
-    expect(creditUnit(1)).toBe("credit");
-    expect(creditUnit(1.0)).toBe("credit");
-    expect(creditUnit(1.5)).toBe("credits");
-    expect(creditUnit(0)).toBe("credits");
   });
 });
 
