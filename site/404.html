@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>Page not found · Paper to Audio</title>
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <style>
+      .not-found {
+        inline-size: min(100% - 2rem, var(--content-width));
+        margin-inline: auto;
+        padding-block: var(--space-8);
+        text-align: center;
+      }
+      .not-found h1 {
+        font-size: clamp(2rem, 5vw, 3rem);
+        letter-spacing: -0.03em;
+        margin-block: var(--space-2);
+      }
+      .not-found__actions {
+        display: flex;
+        gap: var(--space-3);
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-block-start: var(--space-5);
+      }
+    </style>
+    <script>window.__PTA_CONFIG__ = { apiBase: "https://api.example.dev" };</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+              <path d="M9 7h6M9 11h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Paper to Audio</strong>
+            <span>Scientific PDFs, narrated</span>
+          </span>
+        </a>
+      </div>
+    </header>
+
+    <main id="main" class="not-found">
+      <p class="eyebrow">404</p>
+      <h1>This page does not exist.</h1>
+      <p class="muted">The link may be outdated — the converter is one click away.</p>
+      <div class="not-found__actions">
+        <a class="button button--primary" href="/app/">Open the converter</a>
+        <a class="button button--secondary" href="/">Go to the home page</a>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>Paper to Audio · free to use</p>
+      </div>
+    </footer>
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+  </body>
+</html>

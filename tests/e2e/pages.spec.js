@@ -208,3 +208,19 @@ test("the layout fits a phone viewport", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+
+test("the 404 page renders and links back home", async ({ page }) => {
+  await page.goto("/404.html");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "This page does not exist." }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the converter" })).toHaveAttribute(
+    "href",
+    "/app/",
+  );
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex",
+  );
+});
