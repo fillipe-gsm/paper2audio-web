@@ -29,6 +29,7 @@ function state(documentId, overrides = {}) {
     documentId,
     status: "in_progress",
     engine: "kitten-tts-2-web",
+    variant: "nano",
     weights: "int4",
     voice: "en-us-calm",
     totalChunks: 4,

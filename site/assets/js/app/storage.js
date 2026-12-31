@@ -22,7 +22,8 @@
  * @property {string} documentId
  * @property {"in_progress" | "done" | "error"} status
  * @property {string} engine
- * @property {string} weights
+ * @property {"nano" | "pico"} variant
+ * @property {"int4" | "int8"} weights
  * @property {string} voice
  * @property {number} totalChunks
  * @property {number} completedChunks
