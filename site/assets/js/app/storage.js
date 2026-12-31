@@ -2,40 +2,25 @@
  * Browser-local conversion history.
  *
  * IndexedDB is used instead of localStorage because it can store the original
- * PDF and the downloaded audio as Blobs. Every record is a bearer capability:
- * it is local to this browser, expires with the server document, and can be
+ * PDF alongside the extracted document. Every record is local to this
+ * browser only — the v2 service is stateless and keeps nothing — and can be
  * forgotten with one action.
- *
- * @typedef {Object} AudioMeta
- * @property {string} filename
- * @property {string} contentType
- * @property {number} bytes
- * @property {string} savedAt
  *
  * @typedef {Object} ConversionRecord
  * @property {string} documentId
  * @property {string} title
  * @property {string} authors
  * @property {string} createdAt
- * @property {string} expiresAt
  * @property {string} updatedAt
  * @property {ArrayBuffer | null} pdf
  * @property {string | null} pdfName
  * @property {string | null} pdfType
  * @property {number | null} pdfSize
  * @property {any | null} document
- * @property {any | null} estimate
- * @property {Record<string, any>} analysis
- * @property {string} voice
- * @property {string[]} formats
- * @property {string | null} jobId
- * @property {any | null} job
- * @property {Record<string, ArrayBuffer>} audio
- * @property {Record<string, AudioMeta>} audioMeta
  */
 
 const DB_NAME = "paper-to-audio-ui";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "conversions";
 
 /** @type {Promise<IDBDatabase> | null} */
@@ -51,12 +36,21 @@ export function openDatabase() {
     dbPromise = new Promise((resolve, reject) => {
       const request = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
 
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = (event) => {
         const db = request.result;
-        const store = db.objectStoreNames.contains(STORE)
-          ? request.transaction?.objectStore(STORE)
-          : db.createObjectStore(STORE, { keyPath: "documentId" });
-
+        // Version 2 changed the record shape (stateless v2: no server-side
+        // expiry, no jobs); v1-era records only ever lived on this same
+        // origin, so they are dropped instead of migrated.
+        if (
+          db.objectStoreNames.contains(STORE) &&
+          /** @type {IDBVersionChangeEvent} */ (event).oldVersion < 2
+        ) {
+          db.deleteObjectStore(STORE);
+        }
+        if (!db.objectStoreNames.contains(STORE)) {
+          db.createObjectStore(STORE, { keyPath: "documentId" });
+        }
+        const store = request.transaction?.objectStore(STORE);
         if (store && !store.indexNames.contains("updatedAt")) {
           store.createIndex("updatedAt", "updatedAt");
         }
@@ -85,6 +79,16 @@ export async function closeDatabase() {
   } finally {
     dbPromise = null;
   }
+}
+
+/**
+ * Collision-resistant suffix for record ids (`${slug}-${suffix}`).
+ *
+ * @returns {string}
+ */
+export function newRecordId() {
+  const uuid = globalThis.crypto?.randomUUID?.() ?? "";
+  return uuid ? uuid.slice(0, 8) : Date.now().toString(36).slice(-8);
 }
 
 /** @returns {Promise<void>} */
@@ -209,7 +213,8 @@ export async function clearConversions() {
 }
 
 /**
- * Drop expired records and keep only the newest `maxRecords`.
+ * Keep only the newest `maxRecords` records (v2 keeps nothing server-side,
+ * so there is no expiry — just a local cap).
  *
  * @param {number} [now]
  * @param {number} [maxRecords]
@@ -217,22 +222,11 @@ export async function clearConversions() {
  */
 export async function pruneExpired(now = Date.now(), maxRecords = 20) {
   const records = await listConversions();
+  const kept = records.slice(0, Math.max(0, maxRecords));
   const removed = new Set();
 
   for (const record of records) {
-    const expires = Date.parse(record.expiresAt);
-    if (!Number.isFinite(expires) || expires <= now) {
-      await deleteConversion(record.documentId);
-      removed.add(record.documentId);
-    }
-  }
-
-  const kept = records
-    .filter((record) => !removed.has(record.documentId))
-    .slice(0, Math.max(0, maxRecords));
-
-  for (const record of records) {
-    if (!removed.has(record.documentId) && !kept.includes(record)) {
+    if (!kept.includes(record)) {
       await deleteConversion(record.documentId);
       removed.add(record.documentId);
     }
