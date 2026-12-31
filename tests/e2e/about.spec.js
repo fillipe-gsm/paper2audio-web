@@ -21,7 +21,7 @@ test("the about page explains who runs the service and how to get in touch", asy
   await expect(main).toContainText("Complex equations");
   await expect(main).toContainText("Extraction can miss things");
   await expect(main).toContainText("Scanned PDFs are not supported yet");
-  await expect(main).toContainText("7 days after upload");
+  await expect(main).toContainText("not stored on the server");
   await expect(main).toContainText("Forget this device");
 
   await expect(
