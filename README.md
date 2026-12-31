@@ -3,7 +3,17 @@
 Static site + client-side UI for [paper2audio.dev](https://paper2audio.dev/):
 turn a scientific PDF into a chaptered audiobook. The v2 architecture pairs
 this frontend with one stateless extraction API (`paper2audio-extraction`);
-voice synthesis and M4B assembly run in the browser.
+voice synthesis (shipped, ticket #6) and M4B assembly (#7) run entirely in
+the browser.
+
+The app is a three-step flow: upload → review → listen. Synthesis uses
+[`kitten-tts-2-web`](https://huggingface.co/red40maxxer/kitten-tts-2-web)
+(KittenTTS 2 nano int4 by default, pico as the fast/low-end option) with the
+model payloads self-hosted from the site itself; the engine runs inside a
+module Web Worker, per-chunk PCM checkpoints land in IndexedDB, and a
+paused/refreshed/crashed run resumes from its checkpoint. The engine
+decision and device benchmarks are recorded in
+`docs/synthesis-engine.md`.
 
 ## Provenance
 
@@ -19,7 +29,8 @@ stripped during the bootstrap — v2 has no accounts and nothing to pay for.
 npm ci
 npm run dev        # static server on http://127.0.0.1:8080
 npm run check      # typecheck + unit tests (vitest)
-npm run test:e2e   # Playwright, all browsers (mocked API, no backend needed)
+npm run test:e2e   # Playwright, all browsers (mocked API; the convert tests
+                   # run the real synthesis engine headlessly)
 npm run api:types  # regenerate the API schema types from a running API
 ```
 
