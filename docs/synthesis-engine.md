@@ -42,6 +42,7 @@ kokoro numbers as pessimistic and the comparison as relative, not absolute.**
 | kokoro-js q8 | ~92 MB, load measured in minutes | 55–160 s | **1.9 – 5.0** |
 | kitten pico int4 | ~8.5 MB | 3.9 s | **0.138** |
 | kitten nano int4 | ~13 MB | 9.2 s | **0.290** |
+| kitten pico/nano (self-hosted, verified on the preview deployment) | same | 4.6 s / 8.7 s | **0.165 / 0.274** |
 
 Port author's published numbers (Chrome, real desktop, pico int4): WASM
 memory ~12 MB after load / ~43 MB during sentence synthesis; total renderer
@@ -102,3 +103,25 @@ fallback can be retired.
 - The kitten dist is vendored at `site/spike/kitten/`; refresh from
   `red40maxxer/kitten-tts-2-web` `dist/` when a new version lands (the spike
   needs an explicit `assets:` path because of the vendored nesting).
+
+### Field note: Hugging Face CORS vs the branch-preview domains
+
+First-load from the *branch-preview* `*.workers.dev` domain failed with
+`NetworkError` on every HF fetch while the same page worked from localhost
+and from the production origin. Diagnosis trail: curl with the very same
+`Origin` header receives correct `access-control-allow-origin` echoes from
+HF on every hop — but Chromium gets **no response at all** from that page
+context (curl cannot reproduce it, so it's fingerprint/origin-dependent
+edge behavior on HF's side, cause not pinned down). Fix: the kitten
+payloads are **self-hosted** under `/spike/models/` and loaded through the
+engine's `hub` option — which is the pattern the synthesis worker will use
+anyway, so the spike now de-risks that too. `kokoro-js` still fetches from
+HF (its ~92 MB file exceeds the per-file Workers asset limit); it works
+from localhost and the production origin — on a branch-preview URL, expect
+kokoro to fail while kitten works. Observed failure modes differ by
+client: Chromium gets no response at all, Firefox got HF **404s without
+CORS headers** — i.e. HF's edge is unreliable for this cross-site pattern
+in general, not just for one browser. If #6 ever needs to serve
+kokoro-class payloads from our own infrastructure, the escape hatch is a
+**Cloudflare R2 bucket** (custom domain, configurable CORS, no per-file
+limit) rather than Workers static assets.
