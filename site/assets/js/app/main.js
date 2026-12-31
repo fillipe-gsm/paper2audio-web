@@ -5,6 +5,8 @@ import { icon } from "./icons.js";
 import { renderHeader } from "./components/header.js";
 import { renderUpload } from "./components/upload.js";
 import { renderPaper } from "./components/paper.js";
+import { renderConvert } from "./components/convert.js";
+import { renderAudio } from "./components/audio.js";
 import { renderTurnstile } from "./turnstile.js";
 import {
   renderHistoryDialog,
@@ -64,6 +66,12 @@ function mainKey(state) {
     state.upload.file?.name ?? "",
     state.upload.active ? "1" : "0",
     state.upload.analyzing ? "1" : "0",
+    state.synthesis.status,
+    state.synthesis.completed,
+    state.synthesis.total,
+    state.synthesis.sectionTitle,
+    state.audioOpen ? "1" : "0",
+    state.audioUrl ? "1" : "0",
     state.error ? `${state.error.scope}:${state.error.code}` : "",
     state.notice ?? "",
   ].join("|");
@@ -198,6 +206,12 @@ function errorTitle(error) {
       return "This is not a readable PDF";
     case "too_many_pages":
       return "Too many pages";
+    case "language_unsupported":
+      return "English only for now";
+    case "engine_load_failed":
+      return "Could not load the speech engine";
+    case "no_chunks":
+      return "Nothing to convert";
     case "no_text_layer":
       return "This PDF has no text layer";
     case "encrypted_pdf":
@@ -229,8 +243,15 @@ function errorTitle(error) {
  * @returns {HTMLElement}
  */
 function renderMainView(state) {
-  if (viewOf(state) === "review") {
+  const view = viewOf(state);
+  if (view === "review") {
     return el("div", { class: "main-stack" }, renderPaper(state));
+  }
+  if (view === "convert") {
+    return el("div", { class: "main-stack" }, renderConvert(state));
+  }
+  if (view === "audio") {
+    return el("div", { class: "main-stack" }, renderAudio(state));
   }
   return renderUpload(state);
 }
@@ -289,7 +310,7 @@ function renderAsideContent(state) {
         el(
           "li",
           {},
-          el("span", {}, el("strong", {}, "Listen."), "Voice synthesis runs in your browser and lands in the next update."),
+          el("span", {}, el("strong", {}, "Listen."), "Conversion runs entirely in your browser and the audio is saved locally."),
         ),
       ),
     ),
@@ -437,7 +458,45 @@ async function handleClick(event) {
 
     case "retry-error": {
       if (state.error?.scope === "upload") await actions.extract();
+      else if (state.error?.scope === "synthesis") await actions.convert();
       else actions.dismissError();
+      break;
+    }
+
+    case "convert":
+      await actions.convert();
+      break;
+
+    case "pause-conversion":
+      actions.pauseConversion();
+      break;
+
+    case "resume-conversion":
+      await actions.resumeConversion();
+      break;
+
+    case "open-audio":
+      actions.openAudio();
+      break;
+
+    case "close-audio":
+      actions.closeAudio();
+      break;
+
+    case "download-audio":
+      await actions.downloadAudio();
+      break;
+
+    case "delete-audio": {
+      if (!documentId) break;
+      const confirmed = await askConfirm({
+        title: "Remove the audio?",
+        message:
+          "The generated audio and its checkpoints are removed from this browser. The PDF and extracted text stay.",
+        confirmLabel: "Remove audio",
+        danger: true,
+      });
+      if (confirmed) await actions.deleteAudio(documentId);
       break;
     }
 
@@ -502,6 +561,11 @@ function handleChange(event) {
     const file = target.files?.[0] ?? null;
     target.value = "";
     void actions.chooseFile(file);
+    return;
+  }
+
+  if (target.matches("[data-variant-select]")) {
+    actions.setVariant(/** @type {"nano" | "pico"} */ (target.value));
   }
 }
 
@@ -546,7 +610,8 @@ mainRoot.addEventListener("drop", (event) => {
 });
 
 window.addEventListener("beforeunload", (event) => {
-  if (store.get().upload.active) {
+  const state = store.get();
+  if (state.upload.active || state.synthesis.status === "running") {
     event.preventDefault();
     event.returnValue = "";
   }

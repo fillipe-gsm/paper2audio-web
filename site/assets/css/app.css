@@ -1074,3 +1074,76 @@
     transform: none;
   }
 }
+
+/* Step 3: conversion progress (review CTA card, progress view, audio view) */
+
+.convert-card {
+  margin-block-start: 1.5rem;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--border, #e5e7eb);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.convert-card__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.variant-select {
+  max-inline-size: 18rem;
+}
+
+.convert-progress {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.convert-progress__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.convert-progress__label {
+  font-weight: 600;
+}
+
+.convert-progress__bar {
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-muted, #eef2f7);
+  overflow: hidden;
+}
+
+.convert-progress__fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--accent, #2563eb);
+  transition: inline-size 0.3s ease;
+}
+
+.convert-progress__meta {
+  color: var(--text-muted, #6b7280);
+}
+
+.audio-player {
+  margin-block: 0.75rem;
+}
+
+.audio-player__element {
+  inline-size: 100%;
+}
+
+.audio-meta {
+  color: var(--text-muted, #6b7280);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .convert-progress__fill {
+    transition: none;
+  }
+}

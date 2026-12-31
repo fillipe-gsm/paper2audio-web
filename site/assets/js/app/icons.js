@@ -40,6 +40,7 @@ const PATHS = {
   ],
   arrowRight: ["M5 12h14", "m13 6 6 6-6 6"],
   play: ["m8 5 11 7-11 7Z"],
+  pause: ["M9 5v14", "M15 5v14"],
   lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
   clock: ["M12 7v5l3 2", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z"],
   refresh: [

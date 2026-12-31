@@ -1,6 +1,7 @@
 import { el } from "../dom.js";
 import {
   formatDateTime,
+  formatDuration,
   formatRelative,
 } from "../format.js";
 import { icon } from "../icons.js";
@@ -169,6 +170,13 @@ export function renderHistoryDialog(state) {
                 : null,
               record.pdf
                 ? el("span", { class: "chip" }, "PDF saved")
+                : null,
+              record.audioStatus === "done"
+                ? el(
+                    "span",
+                    { class: "chip" },
+                    `Audio · ${formatDuration((record.audioSeconds ?? 0) * 1)}`,
+                  )
                 : null,
             ),
           ),
