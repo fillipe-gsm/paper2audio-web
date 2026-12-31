@@ -1,9 +1,14 @@
 # Synthesis engine decision (ticket web #5)
 
 **Decision: adopt `kitten-tts-2-web` (KittenTTS 2) as the default engine —
-`nano` int4 for quality, `pico` int4 as the low-end option — with `kokoro-js`
-kept as the non-English fallback engine.** The synthesis worker (#6) builds on
-this; revisit if device listening tests (below) contradict the numbers.
+`nano` int4 as the default everywhere, `pico` int4 as the low-end/
+battery-friendly option — with `kokoro-js` kept as the non-English
+fallback engine.** Device benchmarks (below) confirm the rule's
+conditions: stable runtime, sub-realtime RTF on desktop, mid-range
+Android, and iOS, and listening tests put nano close behind Kokoro.
+#6 may expose nano/pico as a quality/speed preference; nano is the
+sensible default (the Android nano RTF ~0.78 thermal headroom is the
+argument for keeping pico one toggle away).
 
 ## What was evaluated
 
@@ -49,16 +54,36 @@ memory ~12 MB after load / ~43 MB during sentence synthesis; total renderer
 commit ~157–162 MB (vs 280–450 MB for `onnxruntime-web`); engine load
 ~0.5–0.8 s vs ~7.6 s. iOS is untested upstream.
 
-### Device benchmarks — fill in from the spike page
+### Device benchmarks (measured, 2024-12-31 — user runs on `/spike/`)
 
-Run `/spike/` (deployed with the site; `noindex`), "Copy results JSON", paste
-rows here. Listen to the produced audio for quality judgement.
+Load times are engine+model load; RTF = synthesis time / audio seconds.
+First-load byte accounting is n/a in the JSON export (resource-timing
+quirks); the port author's published first-use sizes remain the
+reference (pico ~8.5 MB, nano ~13 MB with one voice pack).
 
-| Device | Engine | First load | RTF | Audio quality notes |
-|---|---|---|---|---|
-| desktop (this machine) | _to be filled by user_ | | | |
-| mid-range Android | _to be filled by user_ | | | |
-| Safari/iOS | _to be filled by user_ | | | |
+| Device | Engine | Load | RTF (short) | RTF (long) | Quality (listening) |
+|---|---|---|---|---|---|
+| Desktop, Firefox | pico int4 | 0.8 s | 0.13 | — | slightly "muffled" on good speakers |
+| Desktop, Firefox | nano int4 | 1.2 s | 0.26 | — | barely worse than Kokoro; user's go-to |
+| Motorola edge 40 neo (mid-range), Android 15, Firefox | pico int4 | 0.7–0.8 s | 0.38 | 0.36 | no audible pico/nano difference on phone speakers |
+| Motorola edge 40 neo (mid-range), Android 15, Firefox | nano int4 | 0.9–1.0 s | 0.76 | 0.78 | |
+| iPhone 11, iOS 26.6, Safari | pico int4 | 0.9–1.4 s | 0.19 | 0.18 | |
+| iPhone 11, iOS 26.6, Safari | nano int4 | 1.1–1.5 s | 0.38 | 0.47 | |
+
+Reading of the numbers:
+
+- **Sub-realtime everywhere**, including a mid-range Android phone.
+- The tightest spot is **nano on the mid-range Android: RTF ~0.78** —
+  faster than realtime but with little headroom; synthesizing a full
+  paper means a sustained CPU load for tens of minutes (battery/thermal
+  consideration for #6's background scheduling). pico halves that.
+- **iOS works**: the iPhone 11 (A13, 2019 hardware) ran both engines
+  comfortably in Safari — the upstream "iOS untested" caveat is now
+  covered for this device class.
+- kokoro-js device numbers are still pending (preview-URL limitation,
+  see the field note); not blocking — kokoro is the non-English fallback
+  and its quality is already known to top the others, at a much larger
+  cost in size and speed.
 
 ## The multilingual trade-off (and the hybrid that resolves it)
 
@@ -91,10 +116,11 @@ fallback can be retired.
 - **Upstream randomness**: the models add noise to the voice source, so runs
   are not bit-identical — harmless for audiobooks, noted so nobody chases a
   non-bug.
-- **Quality**: 17M/7M params vs Kokoro's 82M will sound worse for some
-  material; the listening tests above decide the default between nano and
-  pico (nano is the recommended default: RTF 0.29 is still 3.4× realtime).
-- **iOS untested** upstream; cover it in the device table before cutover.
+- **Quality**: 17M/7M params vs Kokoro's 82M — listening tests: nano
+  barely worse than Kokoro; pico slightly muffled on good speakers,
+  indistinguishable on phone speakers. nano is the default.
+- **iOS**: tested first-hand on an iPhone 11 (Safari, iOS 26.6) — both
+  engines run well; other iPhone classes remain unverified.
 
 ## How to reproduce
 
