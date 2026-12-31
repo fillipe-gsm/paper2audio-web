@@ -17,11 +17,33 @@
  * @property {string | null} pdfType
  * @property {number | null} pdfSize
  * @property {any | null} document
+ *
+ * @typedef {Object} SynthesisState
+ * @property {string} documentId
+ * @property {"in_progress" | "done" | "error"} status
+ * @property {string} engine
+ * @property {string} weights
+ * @property {string} voice
+ * @property {number} totalChunks
+ * @property {number} completedChunks
+ * @property {number} sampleRate
+ * @property {number} seconds
+ * @property {string} updatedAt
+ *
+ * @typedef {Object} AudioChunk
+ * @property {string} id `${documentId}:${index}`
+ * @property {string} documentId
+ * @property {number} index
+ * @property {ArrayBuffer} pcm int16 mono samples (headerless)
+ * @property {number} seconds
+ * @property {string} createdAt
  */
 
 const DB_NAME = "paper-to-audio-ui";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = "conversions";
+const CHUNK_STORE = "audioChunks";
+const SYNTH_STORE = "synthesis";
 
 /** @type {Promise<IDBDatabase> | null} */
 let dbPromise = null;
@@ -53,6 +75,15 @@ export function openDatabase() {
         const store = request.transaction?.objectStore(STORE);
         if (store && !store.indexNames.contains("updatedAt")) {
           store.createIndex("updatedAt", "updatedAt");
+        }
+        // Version 3 adds synthesis stores. The upgrade is additive: existing
+        // v2 conversion records are kept untouched.
+        if (!db.objectStoreNames.contains(CHUNK_STORE)) {
+          const chunks = db.createObjectStore(CHUNK_STORE, { keyPath: "id" });
+          chunks.createIndex("documentId", "documentId");
+        }
+        if (!db.objectStoreNames.contains(SYNTH_STORE)) {
+          db.createObjectStore(SYNTH_STORE, { keyPath: "documentId" });
         }
       };
 
@@ -199,16 +230,146 @@ export async function listConversions() {
  */
 export async function deleteConversion(documentId) {
   const db = await openDatabase();
-  const transaction = db.transaction(STORE, "readwrite");
+  const chunkKeys = await audioChunkKeys(db, documentId);
+  const transaction = db.transaction(
+    [STORE, CHUNK_STORE, SYNTH_STORE],
+    "readwrite",
+  );
   transaction.objectStore(STORE).delete(documentId);
+  const chunks = transaction.objectStore(CHUNK_STORE);
+  for (const key of chunkKeys) chunks.delete(key);
+  transaction.objectStore(SYNTH_STORE).delete(documentId);
   await transactionDone(transaction);
 }
 
 /** @returns {Promise<void>} */
 export async function clearConversions() {
   const db = await openDatabase();
-  const transaction = db.transaction(STORE, "readwrite");
+  const transaction = db.transaction(
+    [STORE, CHUNK_STORE, SYNTH_STORE],
+    "readwrite",
+  );
   transaction.objectStore(STORE).clear();
+  transaction.objectStore(CHUNK_STORE).clear();
+  transaction.objectStore(SYNTH_STORE).clear();
+  await transactionDone(transaction);
+}
+
+/**
+ * @param {Omit<AudioChunk, "id" | "createdAt"> & { id?: string }} chunk
+ * @returns {Promise<AudioChunk>}
+ */
+export async function putAudioChunk(chunk) {
+  const db = await openDatabase();
+  const row = {
+    ...chunk,
+    id: chunk.id ?? `${chunk.documentId}:${chunk.index}`,
+    createdAt: new Date().toISOString(),
+  };
+  const transaction = db.transaction(CHUNK_STORE, "readwrite");
+  transaction.objectStore(CHUNK_STORE).put(row);
+  await transactionDone(transaction);
+  return /** @type {AudioChunk} */ (row);
+}
+
+/**
+ * Chunks for a document in index order.
+ *
+ * @param {string} documentId
+ * @returns {Promise<AudioChunk[]>}
+ */
+export async function listAudioChunks(documentId) {
+  const db = await openDatabase();
+  const transaction = db.transaction(CHUNK_STORE, "readonly");
+  const rows = await requestResult(
+    transaction.objectStore(CHUNK_STORE).index("documentId").getAll(documentId),
+  );
+  await transactionDone(transaction);
+  return /** @type {AudioChunk[]} */ (rows).sort((a, b) => a.index - b.index);
+}
+
+/**
+ * Contiguous completion count for resuming (`n` means 0..n-1 are stored).
+ *
+ * @param {string} documentId
+ * @param {number} totalChunks
+ * @returns {Promise<number>}
+ */
+export async function completedChunkCount(documentId, totalChunks) {
+  const chunks = await listAudioChunks(documentId);
+  let count = 0;
+  for (const chunk of chunks) {
+    if (chunk.index !== count) break;
+
+    count += 1;
+  }
+  return Math.min(count, Math.max(0, totalChunks));
+}
+
+/**
+ * @param {string} documentId
+ * @returns {Promise<void>}
+ */
+export async function deleteAudioChunks(documentId) {
+  const db = await openDatabase();
+  const keys = await audioChunkKeys(db, documentId);
+  const transaction = db.transaction(CHUNK_STORE, "readwrite");
+  const store = transaction.objectStore(CHUNK_STORE);
+  for (const key of keys) store.delete(key);
+  await transactionDone(transaction);
+}
+
+/**
+ * Primary keys of a document's audio chunks.
+ *
+ * @param {IDBDatabase} db
+ * @param {string} documentId
+ * @returns {Promise<IDBValidKey[]>}
+ */
+function audioChunkKeys(db, documentId) {
+  const transaction = db.transaction(CHUNK_STORE, "readonly");
+  const request = transaction
+    .objectStore(CHUNK_STORE)
+    .index("documentId")
+    .getAllKeys(documentId);
+  return requestResult(request);
+}
+
+/**
+ * @param {Omit<SynthesisState, "updatedAt">} state
+ * @returns {Promise<SynthesisState>}
+ */
+export async function putSynthesisState(state) {
+  const db = await openDatabase();
+  const row = { ...state, updatedAt: new Date().toISOString() };
+  const transaction = db.transaction(SYNTH_STORE, "readwrite");
+  transaction.objectStore(SYNTH_STORE).put(row);
+  await transactionDone(transaction);
+  return /** @type {SynthesisState} */ (row);
+}
+
+/**
+ * @param {string} documentId
+ * @returns {Promise<SynthesisState | null>}
+ */
+export async function getSynthesisState(documentId) {
+  const db = await openDatabase();
+  const transaction = db.transaction(SYNTH_STORE, "readonly");
+  const row = await requestResult(
+    transaction.objectStore(SYNTH_STORE).get(documentId),
+  );
+  await transactionDone(transaction);
+  return /** @type {SynthesisState | null} */ (row ?? null);
+}
+
+/**
+ * @param {string} documentId
+ * @returns {Promise<void>}
+ */
+export async function deleteSynthesisState(documentId) {
+  const db = await openDatabase();
+  const transaction = db.transaction(SYNTH_STORE, "readwrite");
+  transaction.objectStore(SYNTH_STORE).delete(documentId);
   await transactionDone(transaction);
 }
 
