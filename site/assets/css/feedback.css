@@ -1,0 +1,227 @@
+/* Feedback page: context-driven extraction and audio reports. */
+
+[hidden] {
+  display: none !important;
+}
+
+.feedback-page {
+  display: grid;
+  gap: var(--space-6);
+  inline-size: min(100% - 2rem, var(--content-width));
+  margin-inline: auto;
+  padding-block: var(--space-7);
+}
+
+.feedback-hero {
+  max-inline-size: 68ch;
+}
+
+.feedback-hero h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 5vw, 3.4rem);
+  letter-spacing: -0.035em;
+}
+
+.feedback-lede {
+  margin-block-start: var(--space-3);
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+.feedback-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 0.7fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.feedback-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.feedback-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: 0.85rem;
+}
+
+.feedback-context__label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.feedback-context code {
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.feedback-stage__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-2);
+}
+
+.feedback-stage {
+  margin-block-start: var(--space-1);
+}
+
+.feedback-stage legend {
+  margin-block-end: var(--space-2);
+}
+
+.stage-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.stage-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.stage-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.stage-option input {
+  flex: none;
+  margin-block-start: 0.2rem;
+}
+
+.stage-option__body {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.stage-option__body span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.stage-option:has(input:checked) .stage-option__body span {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.feedback-form textarea {
+  inline-size: 100%;
+  min-block-size: 9rem;
+  padding: 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.feedback-form textarea:focus {
+  border-color: var(--accent);
+}
+
+.field__count {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback-privacy {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.feedback-status {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.feedback-status--error {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.feedback-aside {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.feedback-aside h2 {
+  font-size: 1.1rem;
+}
+
+.feedback-aside ul {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: 1.1rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.feedback-empty,
+.feedback-success {
+  display: grid;
+  gap: var(--space-3);
+  max-inline-size: 48rem;
+}
+
+.feedback-empty .button,
+.feedback-success .button {
+  justify-self: start;
+}
+
+.feedback-success:focus {
+  outline: none;
+}
+
+.feedback-success:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .feedback-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .feedback-page {
+    inline-size: min(100% - 1.25rem, var(--content-width));
+    padding-block-start: var(--space-5);
+  }
+
+  .feedback-page .form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .feedback-page .form-actions .button {
+    inline-size: 100%;
+  }
+}

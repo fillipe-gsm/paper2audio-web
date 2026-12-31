@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Paper to Audio">
+  <rect width="64" height="64" rx="14" fill="#1f2933"/>
+  <path d="M20 14h18l8 8v28a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4Z" fill="#fffdf8"/>
+  <path d="M38 14v9h9" fill="none" stroke="#1f2933" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M23 35v6M28 31v14M33 34v8M38 29v18M43 36v5" fill="none" stroke="#b45309" stroke-width="3" stroke-linecap="round"/>
+</svg>

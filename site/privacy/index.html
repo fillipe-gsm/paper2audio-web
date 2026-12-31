@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="How Paper to Audio handles data for its scientific PDF-to-audiobook beta: what is stored, why, how long it is kept, and how to clear local history."
+    />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>Privacy policy · Paper to Audio</title>
+    <link rel="canonical" href="https://paper2audio.dev/privacy/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Paper to Audio" />
+    <meta property="og:title" content="Privacy policy · Paper to Audio" />
+    <meta
+      property="og:description"
+      content="How Paper to Audio handles data for its scientific PDF-to-audiobook beta: what is stored, why, how long it is kept, and how to clear local history."
+    />
+    <meta property="og:url" content="https://paper2audio.dev/privacy/" />
+    <meta
+      property="og:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Privacy policy · Paper to Audio" />
+    <meta
+      name="twitter:description"
+      content="How Paper to Audio handles data for its scientific PDF-to-audiobook beta: what is stored, why, how long it is kept, and how to clear local history."
+    />
+    <meta
+      name="twitter:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href="/assets/css/legal.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+              <path d="M9 7h6M9 11h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Paper to Audio</strong>
+            <span>Scientific PDFs, narrated</span>
+          </span>
+        </a>
+        <span class="beta-badge">Public beta</span>
+
+        <nav class="header-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Home</a>
+          <a class="nav-link" href="/app/">Converter</a>
+          <a class="nav-link" href="/feedback/">Feedback</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="button button--primary button--small" href="/app/">
+            Open converter
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="legal-page">
+      <header class="legal-header">
+        <p class="eyebrow">Legal</p>
+        <h1>Privacy policy</h1>
+        <p class="legal-updated">Last updated: December 30, 2026</p>
+        <p class="legal-lede">
+          Paper to Audio is a public beta for turning scientific PDFs into audio.
+          This page explains what the service stores, why it stores it, and how
+          long it keeps it.
+        </p>
+      </header>
+
+      <article class="legal-content">
+        <section aria-labelledby="privacy-collect">
+          <h2 id="privacy-collect">What we collect</h2>
+          <ul>
+            <li>
+              <strong>No accounts.</strong>
+              The converter works entirely without sign-in. There is no account
+              database and no session cookie.
+            </li>
+            <li>
+              <strong>Uploaded papers.</strong>
+              When you upload a PDF, the service extracts the text and detected
+              sections in temporary files that are deleted when the request
+              finishes. Uploaded files and extracted text are not stored on the
+              server afterwards.
+            </li>
+            <li>
+              <strong>Usage log.</strong>
+              Each extraction attempt records the timestamp, the outcome, the
+              upload size, the page count, and how long the extraction took. It
+              deliberately does not record IP addresses, filenames, paper
+              titles, or document text.
+            </li>
+            <li>
+              <strong>Feedback reports.</strong>
+              If you submit a report, we store the report stage, category,
+              optional comment, optional contact, document or job id, and the
+              extraction version. Reports may be kept after the conversion so
+              we can track quality over time.
+            </li>
+            <li>
+              <strong>Local browser history.</strong>
+              The app keeps PDF and audio snapshots in your browser's IndexedDB
+              so you can reopen recent conversions. This stays on your device
+              and can be cleared with “Forget this device.”
+            </li>
+            <li>
+              <strong>Anonymous analytics.</strong>
+              We use a self-hosted, cookie-less Umami analytics instance to
+              count page views and anonymous interaction events such as opening
+              the converter, starting an upload, finishing a conversion, sending
+              feedback, and playing the demo sample. It records the page URL,
+              referrer, browser language, screen size, and event names/values;
+              it does not set cookies, build a cross-site profile, or collect
+              document contents. Visitors who send Do Not Track are not
+              tracked, and you can opt out in your browser by setting
+              <code>umami.disabled = "1"</code> in local storage.
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="privacy-use">
+          <h2 id="privacy-use">How we use it</h2>
+          <p>
+            We use this information to run the converter, apply short-lived
+            rate limits for abuse prevention (applied in memory, not stored),
+            fix extraction and audio problems, and understand whether the beta
+            is working. We do not sell personal data or use it for advertising.
+          </p>
+        </section>
+
+        <section aria-labelledby="privacy-retention">
+          <h2 id="privacy-retention">How long we keep it</h2>
+          <ul>
+            <li>
+              <strong>Uploaded papers.</strong>
+              Temporary copies used during extraction are deleted when the
+              request finishes. The extracted sections are returned to your
+              browser and are not kept on the server.
+            </li>
+            <li>
+              <strong>Local history.</strong>
+              PDF and audio snapshots in your browser stay until you delete
+              them or clear them with “Forget this device.”
+            </li>
+            <li>
+              <strong>Feedback and analytics.</strong>
+              Feedback reports may be kept beyond the conversion itself. We
+              also keep limited usage statistics (outcome, sizes, page counts,
+              durations) in the privacy-safe usage log, and anonymous visitor
+              analytics events in the self-hosted Umami database.
+            </li>
+            <li>
+              <strong>Operational logs.</strong>
+              Server logs may be kept for a limited period for debugging,
+              security, and abuse prevention.
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="privacy-providers">
+          <h2 id="privacy-providers">Third-party services</h2>
+          <p>
+            The service is reached through Cloudflare, which terminates TLS and
+            forwards requests to the server. Cloudflare processes connection
+            metadata (such as IP addresses) transiently as part of serving the
+            site. Analytics are self-hosted; no analytics or advertising
+            scripts are loaded from third parties.
+          </p>
+        </section>
+
+        <section aria-labelledby="privacy-choices">
+          <h2 id="privacy-choices">Your choices</h2>
+          <p>
+            You can use the converter without an account. You can use “Forget
+            this device” to clear local history. To ask about your data, email
+            <a href="mailto:paper2audio@atomicmail.io"
+              >paper2audio@atomicmail.io</a
+            >
+            or use the <a href="/feedback/">feedback page</a> and leave a
+            contact if you would like a reply.
+          </p>
+        </section>
+
+        <section aria-labelledby="privacy-changes">
+          <h2 id="privacy-changes">Changes to this policy</h2>
+          <p>
+            This policy may change as the beta evolves. The date at the top
+            shows when it was last updated.
+          </p>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>Paper to Audio · <strong>Public beta</strong> · free to use</p>
+        <p>
+          <a href="/">Home</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/about/">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/app/">Converter</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/feedback/">Feedback</a>
+          <span aria-hidden="true"> · </span>
+          <a href="mailto:paper2audio@atomicmail.io">Contact</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy/">Privacy</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms/">Terms</a>
+        </p>
+      </div>
+    </footer>
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+  </body>
+</html>

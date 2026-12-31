@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Listen to research papers: turn a text-based PDF into a chaptered M4B audiobook with a human-like voice. Free during the public beta."
+    />
+    <meta name="theme-color" content="#f5f0e6" />
+    <title>Paper to Audio — Turn scientific PDFs into chaptered audiobooks</title>
+    <link rel="canonical" href="https://paper2audio.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Paper to Audio" />
+    <meta
+      property="og:title"
+      content="Paper to Audio — Turn scientific PDFs into chaptered audiobooks"
+    />
+    <meta
+      property="og:description"
+      content="Listen to research papers: turn a text-based PDF into a chaptered M4B audiobook with a human-like voice. Free during the public beta."
+    />
+    <meta property="og:url" content="https://paper2audio.dev/" />
+    <meta
+      property="og:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Paper to Audio — Turn scientific PDFs into chaptered audiobooks"
+    />
+    <meta
+      name="twitter:description"
+      content="Listen to research papers: turn a text-based PDF into a chaptered M4B audiobook with a human-like voice. Free during the public beta."
+    />
+    <meta
+      name="twitter:image"
+      content="https://paper2audio.dev/assets/img/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Paper to Audio — turn scientific papers into chaptered audiobooks"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "https://paper2audio.dev/#webapp",
+            "name": "Paper to Audio",
+            "url": "https://paper2audio.dev/",
+            "description": "Listen to research papers: turn a text-based PDF into a chaptered M4B audiobook with a human-like voice. Free during the public beta.",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://paper2audio.dev/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How well are equations read?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Simple expressions are usually spoken naturally. For example, f(x) = 2x₁ + 3x₂ becomes something like “f of x equals two x one plus three x two”. Complex integrals, summations, fractions, and multi-line equations are harder. That mirrors human reading: even a person often needs to see a dense equation. If a result is central to the paper, it is still worth opening the PDF."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Are audio papers really useful for understanding?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "They are about as useful as audiobooks, which varies from person to person. For many readers they offer three things: a first pass through most of the argument, so later reading is not your first time; an early signal that a paper is not what you expected or needed; enough context to form review questions when you already know the field — like when reviewing a student's essay, a conference submission, or a dissertation. Try one and judge for yourself."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which PDFs work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Text-based PDFs work best. Common two-column layouts are handled, and the title, sections, and references are detected automatically. Scanned image-only PDFs need OCR, which is not supported yet."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What audio do I get?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You get a chaptered M4B audiobook that most audiobook players can navigate, plus MP3 and Ogg if you prefer a simpler format. You can also listen in the browser without downloading anything."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need an account?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The converter works without an account: upload a PDF, review the detected sections, and get your audiobook. Nothing to sign up for."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I hear a sample before uploading?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Play the micro-paper sample on this page. It is a real conversion of a three-page arXiv paper, with a one-minute excerpt to listen to in the browser and the full chaptered M4B available to download."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/css/reset.css" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href="/assets/css/landing.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+              <path d="M9 7h6M9 11h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>Paper to Audio</strong>
+            <span>Scientific PDFs, narrated</span>
+          </span>
+        </a>
+        <span class="beta-badge">Public beta</span>
+
+        <nav class="header-nav" aria-label="Primary">
+          <a class="nav-link" href="#features">Features</a>
+          <a class="nav-link" href="#how-it-works">How it works</a>
+          <a class="nav-link" href="#demo">Sample</a>
+          <a class="nav-link" href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="button button--primary button--small" href="/app/">
+            Open converter
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="landing">
+      <section class="landing-hero" aria-labelledby="hero-title">
+        <div class="landing-hero__copy">
+          <p class="eyebrow">Listen to research papers</p>
+          <h1 class="landing-hero__title" id="hero-title">
+            Turn scientific papers<br />
+            into <span class="landing-highlight">chaptered audiobooks.</span>
+          </h1>
+          <p class="landing-lede">
+            Keep up with the literature without staying at your desk. Upload a
+            text-based PDF, set a listening budget, and take the paper with you
+            as a chaptered audiobook, narrated in a human-like voice.
+          </p>
+          <p class="landing-beta-note">
+            <strong>Public beta:</strong> free while we tune quality.
+            <a href="#beta">What to expect during the beta.</a>
+          </p>
+          <div class="landing-actions">
+            <a class="button button--primary" href="/app/">
+              Convert a paper
+            </a>
+            <a class="button button--secondary" href="#demo">
+              Hear a sample
+            </a>
+          </div>
+          <ul class="landing-hero__meta" aria-label="At a glance">
+            <li>No account needed</li>
+            <li>Free estimate</li>
+            <li>Chaptered M4B</li>
+          </ul>
+        </div>
+
+        <div class="landing-hero__visual">
+          <div
+            class="hero-preview"
+            role="img"
+            aria-label="Preview of a paper converted into a chaptered audiobook"
+          >
+            <div class="hero-preview__top">
+              <span class="preview-kicker">Sample audiobook</span>
+              <span class="chip chip--accent">M4B</span>
+            </div>
+            <p class="preview-title">A Paper Read Aloud</p>
+            <p class="preview-meta">Detected sections · 38 min</p>
+
+            <div class="preview-player">
+              <span class="preview-play" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m8 5 11 7-11 7Z" />
+                </svg>
+              </span>
+              <span class="preview-wave" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+              </span>
+              <span class="preview-time">12:04</span>
+            </div>
+
+            <ol class="preview-chapters">
+              <li>
+                <span class="preview-chapter-num">01</span>
+                <span class="preview-chapter-title">Abstract</span>
+                <span class="preview-chapter-time">1:42</span>
+              </li>
+              <li>
+                <span class="preview-chapter-num">02</span>
+                <span class="preview-chapter-title">Introduction</span>
+                <span class="preview-chapter-time">5:18</span>
+              </li>
+              <li>
+                <span class="preview-chapter-num">03</span>
+                <span class="preview-chapter-title">Methods</span>
+                <span class="preview-chapter-time">8:06</span>
+              </li>
+              <li>
+                <span class="preview-chapter-num">04</span>
+                <span class="preview-chapter-title">Results</span>
+                <span class="preview-chapter-time">7:24</span>
+              </li>
+              <li>
+                <span class="preview-chapter-num">05</span>
+                <span class="preview-chapter-title">Discussion</span>
+                <span class="preview-chapter-time">6:47</span>
+              </li>
+            </ol>
+            <p class="preview-foot">Chapter markers on every section</p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="landing-section landing-demo"
+        id="demo"
+        aria-labelledby="demo-title"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">Demo · No signup</p>
+          <h2 id="demo-title">Hear it for yourself.</h2>
+          <p>
+            Here is a small taste: a real conversion of Frank Elavsky's
+            three-page <cite>The Micro-Paper</cite>, from arXiv. Listen to a
+            one-minute excerpt that starts with section 1 in the browser, then
+            download the full chaptered M4B and open it in an audiobook app.
+          </p>
+          <blockquote class="demo-excerpt">
+            <p>
+              “A micro-paper is a paper between 1 and 4 pages in length that
+              engages a single idea clearly.”
+            </p>
+            <cite>Excerpt from section 1</cite>
+          </blockquote>
+          <p class="demo-caveat">
+            This is a short 3-page paper. The clip is a one-minute excerpt, not
+            the full audiobook; conversion time varies with paper length,
+            layout, and queue. Browser players may not show chapter markers, so
+            use an audiobook app for section navigation.
+          </p>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card__head">
+            <div>
+              <p class="eyebrow">Sample audiobook</p>
+              <h3 class="demo-card__title">
+                The Micro-Paper: Towards cheaper, citable research ideas and
+                conversations
+              </h3>
+              <p class="demo-card__meta">
+                Frank Elavsky · 3 pages · 9 min · 7 chapters ·
+                <a
+                  href="https://arxiv.org/abs/2302.12854"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  arXiv:2302.12854
+                </a>
+              </p>
+            </div>
+            <span class="chip chip--accent">M4B</span>
+          </div>
+
+          <div class="demo-player">
+            <span class="demo-wave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </span>
+            <audio
+              class="demo-audio"
+              data-analytics-demo="true"
+              controls
+              preload="none"
+              src="/assets/audio/micro-paper-demo.m4a"
+              aria-label="Play a one-minute sample of The Micro-Paper starting at section 1, read aloud"
+              aria-describedby="demo-audio-note"
+            >
+              Your browser does not support embedded audio.
+              <a href="/assets/audio/micro-paper-demo.m4a" download>
+                Download the one-minute sample
+              </a>.
+            </audio>
+            <p class="demo-audio__note" id="demo-audio-note">
+              Sample excerpt · starts at section 1 · 1 minute
+            </p>
+          </div>
+
+          <div class="demo-actions">
+            <a
+              class="download-button"
+              href="/assets/audio/micro-paper.m4b"
+              download
+            >
+              Download full M4B
+              <small>9 min · 4.5 MB</small>
+            </a>
+            <a
+              class="download-button"
+              href="/assets/docs/micro-paper.pdf"
+              download
+            >
+              Download source PDF
+              <small>3 pages · 233 KB</small>
+            </a>
+          </div>
+
+          <details class="disclosure demo-chapters">
+            <summary>
+              Chapters in the full M4B
+              <span class="muted small">7 chapters</span>
+            </summary>
+            <div class="disclosure__body">
+              <ol class="demo-chapter-list">
+                <li>
+                  <span class="demo-chapter-time">0:00</span>
+                  <span>
+                    The Micro-Paper: Towards cheaper, citable research ideas and
+                    conversations
+                  </span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">1:14</span>
+                  <span>1. What is a micro-paper?</span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">1:31</span>
+                  <span>2. The context of micro-papers</span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">2:58</span>
+                  <span>
+                    3. A micro-paper’s goal is the free, cheap, open, and honest
+                    dissemination of ideas
+                  </span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">6:11</span>
+                  <span>
+                    4. Considering when a micro-paper is the write choice (pun
+                    intended)
+                  </span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">8:38</span>
+                  <span>5. Conclusion</span>
+                </li>
+                <li>
+                  <span class="demo-chapter-time">9:05</span>
+                  <span>Acknowledgements</span>
+                </li>
+              </ol>
+            </div>
+          </details>
+
+          <div class="demo-reading-apps">
+            <p>
+              <strong>Open it in a chapter-aware audiobook app.</strong>
+              Download the full M4B and try it in apps such as
+              <a
+                href="https://www.overdrive.com/apps/libby"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Libby
+              </a>,
+              <a
+                href="https://f-droid.org/packages/de.ph1b.audiobook/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Voice
+              </a>,
+              <a
+                href="https://github.com/ducks/shellbooks"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ShellBooks
+              </a>, or
+              <a
+                href="https://listenbookapp.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ListenBook
+              </a>
+              to see the section markers.
+            </p>
+            <p class="demo-credit">
+              Paper: <cite>The Micro-Paper: Towards cheaper, citable research
+              ideas and conversations</cite> by Frank Elavsky,
+              <a
+                href="https://arxiv.org/abs/2302.12854"
+                target="_blank"
+                rel="noreferrer"
+              >
+                arXiv:2302.12854
+              </a>, licensed
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY 4.0
+              </a>. Audio generated with Paper to Audio during the public beta;
+              excerpted to one minute for this preview.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="landing-section landing-why" aria-labelledby="why-title">
+        <div class="section-heading">
+          <p class="eyebrow">Why listen</p>
+          <h2 id="why-title">
+            Reading time is scarce. Listening time is everywhere.
+          </h2>
+          <p>
+            Between coursework, reviews, and keeping up with your field, there
+            is always another paper. Audio lets you use time that would
+            otherwise be lost.
+          </p>
+        </div>
+        <ul class="benefit-list">
+          <li>
+            <strong>Keep up without blocking out an afternoon.</strong>
+            Listen on your commute, while cooking, or during chores.
+          </li>
+          <li>
+            <strong>Choose what deserves a close read.</strong>
+            Get the argument first, then open the PDF for the details that
+            matter.
+          </li>
+          <li>
+            <strong>Arrive with better questions.</strong>
+            A first pass makes later reading faster, especially when you are
+            reviewing work in your field.
+          </li>
+        </ul>
+      </section>
+
+      <section
+        class="landing-section landing-features"
+        id="features"
+        aria-labelledby="features-title"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">Built for papers, not blog posts.</h2>
+          <p>
+            Scientific PDFs have their own shape. The converter is designed
+            around the way they are written and read.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="4" width="7" height="16" rx="1" />
+                <rect x="14" y="4" width="7" height="16" rx="1" />
+                <path d="M5.5 8h2M5.5 11h2M16.5 8h2M16.5 11h2" />
+              </svg>
+            </span>
+            <h3>Two-column layouts</h3>
+            <p>
+              The reading order follows the columns, so the narration does not
+              jump across the page mid-sentence.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 5h14M5 10h14M5 15h9M5 20h6" />
+                <circle cx="19" cy="17" r="2.5" />
+              </svg>
+            </span>
+            <h3>Automatic sections</h3>
+            <p>
+              Title, abstract, and section boundaries are detected for you.
+              Review the outline before converting.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+              </svg>
+            </span>
+            <h3>Multiple languages</h3>
+            <p>
+              Choose a voice that matches the paper. Native voices give the
+              most natural result.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+                <path d="M4 14a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2Z" />
+                <path d="M20 14a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2Z" />
+              </svg>
+            </span>
+            <h3>Audiobook chapters</h3>
+            <p>
+              Download an M4B whose chapter marks appear in audiobook apps, so
+              you can jump straight to the section you need.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M18 4H7l6 8-6 8h11" />
+              </svg>
+            </span>
+            <h3>Does not gag on math</h3>
+            <p>
+              Variables and most equations are read cleanly, without strange
+              sounds interrupting the narration.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+            </span>
+            <h3>Listen your way</h3>
+            <p>
+              Play in the browser, or download M4B, MP3, or Ogg and take the
+              paper with you.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section
+        class="landing-section landing-how"
+        id="how-it-works"
+        aria-labelledby="how-title"
+      >
+        <div class="how-panel">
+          <div class="section-heading">
+            <p class="eyebrow">How it works</p>
+            <h2 id="how-title">From PDF to audiobook in three steps.</h2>
+            <p>
+              You stay in control of the voice and the listening budget from
+              start to finish.
+            </p>
+            <a class="button button--primary" href="/app/">
+              Start a conversion
+            </a>
+          </div>
+
+          <ol class="landing-steps">
+            <li>
+              <span class="landing-step__number" aria-hidden="true">1</span>
+              <div>
+                <h3>Upload a PDF</h3>
+                <p>
+                  Choose a text-based paper. The title, sections, and references
+                  are extracted for you.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="landing-step__number" aria-hidden="true">2</span>
+              <div>
+                <h3>Review and choose</h3>
+                <p>
+                  Pick a voice and output formats, then set a time budget. The
+                  estimate is free.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span class="landing-step__number" aria-hidden="true">3</span>
+              <div>
+                <h3>Listen or download</h3>
+                <p>
+                  Follow the conversion, then listen in the browser or keep the
+                  chaptered audiobook.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section
+        class="landing-section landing-faq"
+        id="faq"
+        aria-labelledby="faq-title"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">A few honest answers.</h2>
+          <p>
+            Audio is a different way to read, with different strengths. Here is
+            what to expect.
+          </p>
+        </div>
+
+        <div class="faq-list">
+          <details class="disclosure faq-item">
+            <summary>How well are equations read?</summary>
+            <div class="faq-answer">
+              <p>
+                Simple expressions are usually spoken naturally. For example,
+                <code>f(x) = 2x₁ + 3x₂</code> becomes something like “f of x
+                equals two x one plus three x two”.
+              </p>
+              <p>
+                Complex integrals, summations, fractions, and multi-line
+                equations are harder. That mirrors human reading: even a person
+                often needs to see a dense equation. If a result is central to
+                the paper, it is still worth opening the PDF.
+              </p>
+            </div>
+          </details>
+
+          <details class="disclosure faq-item">
+            <summary>Are audio papers really useful for understanding?</summary>
+            <div class="faq-answer">
+              <p>
+                They are about as useful as audiobooks, which varies from person
+                to person. For many readers they offer three things:
+              </p>
+              <ul>
+                <li>
+                  a first pass through most of the argument, so later reading is
+                  not your first time;
+                </li>
+                <li>
+                  an early signal that a paper is not what you expected or
+                  needed;
+                </li>
+                <li>
+                  enough context to form review questions when you already know
+                  the field — like when reviewing a student's essay, a conference
+                  submission, or a dissertation.
+                </li>
+              </ul>
+              <p>Try one and judge for yourself.</p>
+            </div>
+          </details>
+
+          <details class="disclosure faq-item">
+            <summary>Which PDFs work?</summary>
+            <div class="faq-answer">
+              <p>
+                Text-based PDFs work best. Common two-column layouts are
+                handled, and the title, sections, and references are detected
+                automatically.
+              </p>
+              <p>
+                Scanned image-only PDFs need OCR, which is not supported yet.
+              </p>
+            </div>
+          </details>
+
+          <details class="disclosure faq-item">
+            <summary>What audio do I get?</summary>
+            <div class="faq-answer">
+              <p>
+                You get a chaptered M4B audiobook that most audiobook players
+                can navigate, plus MP3 and Ogg if you prefer a simpler format.
+                You can also listen in the browser without downloading
+                anything.
+              </p>
+            </div>
+          </details>
+
+          <details class="disclosure faq-item">
+            <summary>Do I need an account?</summary>
+            <div class="faq-answer">
+              <p>
+                No. The converter works without an account: upload a PDF,
+                review the detected sections, and get your audiobook. Nothing
+                to sign up for.
+              </p>
+            </div>
+          </details>
+
+          <details class="disclosure faq-item">
+            <summary>Can I hear a sample before uploading?</summary>
+            <div class="faq-answer">
+              <p>
+                Yes. <a href="#demo">Play the micro-paper sample</a> on this
+                page. It is a real conversion of a three-page
+                arXiv paper, with a one-minute excerpt to listen to in the
+                browser and the full chaptered M4B available to download.
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section
+        class="landing-section landing-beta"
+        id="beta"
+        aria-labelledby="beta-title"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">During the beta</p>
+          <h2 id="beta-title">What to expect during the beta.</h2>
+          <p>
+            The beta is free while we improve quality. Here is what you get
+            today and what is still rough around the edges.
+          </p>
+        </div>
+
+        <div class="beta-lists">
+          <div class="beta-column beta-column--good">
+            <h3>Good to know</h3>
+            <ul class="beta-list beta-list--good">
+              <li>
+                The converter is free and works without an account.
+              </li>
+              <li>
+                Your documents and audio are stored in this browser, not on
+                our servers.
+              </li>
+              <li>
+                Estimates and section review are free; you only convert what
+                you choose.
+              </li>
+            </ul>
+          </div>
+
+          <div class="beta-column beta-column--limits">
+            <h3>Beta limitations</h3>
+            <ul class="beta-list beta-list--limits">
+              <li>PDFs are capped at 50 MB and 60 pages.</li>
+              <li>
+                Waiting before a conversion starts can be long when the queue
+                is busy.
+              </li>
+              <li>
+                Conversions run on a small free-tier server; the queue can be
+                busy at times.
+              </li>
+              <li>Scanned image-only PDFs are not supported yet.</li>
+              <li>
+                Budgets trim sections from the end, so you cannot skip ahead to
+                the conclusion.
+              </li>
+              <li>Uploads and finished audio are kept for 7 days.</li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="beta-note">
+          The beta will get at least two weeks' notice before it ends.
+        </p>
+      </section>
+
+      <section class="landing-cta" aria-labelledby="cta-title">
+        <div>
+          <p class="eyebrow">Ready when you are</p>
+          <h2 id="cta-title">Give your eyes a break.</h2>
+          <p>Pick a paper and hear it back as a chaptered audiobook.</p>
+        </div>
+        <a class="button button--primary" href="/app/">Open the converter</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>Paper to Audio · <strong>Public beta</strong> · free to use</p>
+        <p>
+          <a href="/app/">Converter</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/about/">About</a>
+          <span aria-hidden="true"> · </span>
+          <a href="#features">Features</a>
+          <span aria-hidden="true"> · </span>
+          <a href="#faq">FAQ</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/feedback/">Feedback</a>
+          <span aria-hidden="true"> · </span>
+          <a href="mailto:paper2audio@atomicmail.io">Contact</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/privacy/">Privacy</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms/">Terms</a>
+        </p>
+      </div>
+    </footer>
+    <script
+      type="module"
+      src="/assets/js/analytics.js"
+      data-analytics-loader
+      data-website-id="__UMAMI_WEBSITE_ID__"
+    ></script>
+  </body>
+</html>

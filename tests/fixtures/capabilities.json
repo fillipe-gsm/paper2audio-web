@@ -1,0 +1,54 @@
+{
+  "max_upload_mb": 50,
+  "max_pages": 60,
+  "retention_days": 7,
+  "formats": [
+    "m4b",
+    "mp3",
+    "ogg"
+  ],
+  "ocr": false,
+  "seconds_per_credit": 600,
+  "max_pending_jobs_per_user": 3,
+  "max_uploads_per_day": 10,
+  "auth": {
+    "sessions_enabled": false,
+    "sso_enabled": false
+  },
+  "defaults": {
+    "voice": "af_heart",
+    "formats": [
+      "m4b"
+    ],
+    "section_pause_seconds": 1.5
+  },
+  "languages": [
+    {
+      "code": "a",
+      "label": "American English",
+      "default_voice": "af_heart",
+      "voices": [
+        "af_heart",
+        "am_adam"
+      ]
+    },
+    {
+      "code": "b",
+      "label": "British English",
+      "default_voice": "bf_alice",
+      "voices": [
+        "bf_alice",
+        "bm_george"
+      ]
+    },
+    {
+      "code": "p",
+      "label": "Brazilian Portuguese",
+      "default_voice": "pf_dora",
+      "voices": [
+        "pf_dora",
+        "pm_alex"
+      ]
+    }
+  ]
+}
