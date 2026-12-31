@@ -65,8 +65,8 @@ export function renderUpload(state) {
   const upload = state.upload;
   const analysis = state.options.analysis;
   const file = upload.file;
-  const maxMb = capabilities?.max_upload_mb ?? 50;
-  const maxPages = capabilities?.max_pages ?? 60;
+  const maxMb = capabilities?.max_upload_mb ?? 256;
+  const maxPages = capabilities?.max_pages ?? 400;
   const disabled = upload.active;
   const progressPercent = formatPercent(upload.progress);
 

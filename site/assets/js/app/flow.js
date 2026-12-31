@@ -441,12 +441,12 @@ export function createActions(store, options = {}) {
       const state = store.get();
       if (state.upload.active) return;
 
-      const maxBytes = Number(state.capabilities?.max_upload_mb ?? 50) * 1024 * 1024;
+      const maxBytes = Number(state.capabilities?.max_upload_mb ?? 256) * 1024 * 1024;
       if (file.size > maxBytes) {
         set({
           error: {
             code: "payload_too_large",
-            message: `This file is ${Math.ceil(file.size / 1024 / 1024)} MB; the limit is ${state.capabilities?.max_upload_mb ?? 50} MB.`,
+            message: `This file is ${Math.ceil(file.size / 1024 / 1024)} MB; the limit is ${state.capabilities?.max_upload_mb ?? 256} MB.`,
             retryable: false,
             details: null,
             status: 0,

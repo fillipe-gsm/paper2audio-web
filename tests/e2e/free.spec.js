@@ -44,7 +44,7 @@ test("the landing page lists what to know and the real limitations", async ({
   await expect(section).toContainText(
     "Your documents and audio are stored in this browser",
   );
-  await expect(section).toContainText("PDFs are capped at 50 MB and 60 pages");
+  await expect(section).toContainText("PDFs are capped at 256 MB and 400 pages");
   await expect(section).toContainText(
     "Extraction runs on a small free-tier server; the conversion itself runs in your browser",
   );
