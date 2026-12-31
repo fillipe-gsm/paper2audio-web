@@ -161,7 +161,7 @@ async function runKitten(sampleText, variant) {
   // Vendored copy of red40maxxer/kitten-tts-2-web (Apache-2.0, NOTICE kept):
   // cross-origin Worker construction is forbidden, so the dist must be
   // same-origin. Refresh with the repo's dist/ when evaluating new versions.
-  const { KittenTTS } = await import("./kitten/index.js");
+  const { KittenTTS } = await import("../assets/kitten/index.js");
   const progress = [];
   const tts = await KittenTTS.load({
     model: variant,
@@ -170,10 +170,11 @@ async function runKitten(sampleText, variant) {
     // inconsistently for cross-origin browser fetches from the branch-preview
     // *.workers.dev domains (curl sees CORS headers, Chromium gets none),
     // which broke first-load there. Self-hosting is also the plan for #6.
-    hub: new URL("./models/", import.meta.url).href,
-    // The vendored dist sits one level deeper than upstream's dist/, so the
-    // default `../assets/` resolution needs an explicit path.
-    assets: new URL("./kitten/assets/", import.meta.url).href,
+    hub: new URL("../assets/kitten/models/", import.meta.url).href,
+    // The vendored dist (now shared with the app) sits one level deeper
+    // than upstream's dist/, so the default `../assets/` resolution needs an
+    // explicit path.
+    assets: new URL("../assets/kitten/assets/", import.meta.url).href,
     onProgress: (p) => {
       progress.push(p);
       log(`  load progress: ${JSON.stringify(p)}`);
