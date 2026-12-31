@@ -64,17 +64,13 @@ export function renderConvert(state) {
         `${fraction}%`,
       ),
     ),
-    el(
-      "div",
-      {
-        class: "convert-progress__bar",
-        role: "progressbar",
-        "aria-valuemin": "0",
-        "aria-valuemax": "100",
-        "aria-valuenow": String(fraction),
-      },
-      el("div", { class: "convert-progress__fill", style: `width:${fraction}%` }),
-    ),
+    el("progress", {
+      class: "progress",
+      max: "100",
+      value: String(fraction),
+      "aria-label": "Conversion progress",
+      "data-convert-progress": "true",
+    }),
     synthesis.sectionTitle
       ? el(
           "p",

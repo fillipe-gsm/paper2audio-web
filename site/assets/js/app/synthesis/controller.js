@@ -18,12 +18,7 @@ export class SynthesisAbort extends Error {
   }
 }
 
-/**
- * @typedef {Object} SynthesisFailure
- * @property {string} code
- * @property {string} message
- * @property {boolean} retryable
- */
+/** A synthesis failure with a stable UI-facing code. */
 export class SynthesisFailure extends Error {
   /**
    * @param {string} code

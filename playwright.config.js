@@ -16,9 +16,15 @@ try {
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: 25_000,
+  // The conversion tests run the real synthesis engine, which competes for
+  // CPU with everything running in parallel.
+  timeout: 45_000,
   expect: { timeout: 7_000 },
   fullyParallel: true,
+  // The conversion tests run the real synthesis engine in every project.
+  // Two workers keeps that CPU load from starving the other tests (and
+  // matches the CI runner's core count).
+  workers: 2,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI

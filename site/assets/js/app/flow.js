@@ -22,7 +22,7 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {boolean} retryable
  * @property {any} details
  * @property {number} status
- * @property {"upload"|"download"|"history"} scope
+ * @property {"upload"|"download"|"history"|"synthesis"} scope
  *
  * @typedef {Object} UploadState
  * @property {File | null} file
@@ -53,7 +53,7 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  */
 
 /**
- * @param {SynthesisUiState | null} state
+ * @param {Partial<SynthesisUiState> | null} state
  * @returns {SynthesisUiState}
  */
 function synthesisState(state) {
@@ -223,6 +223,7 @@ export function createActions(store, options = {}) {
         notice: null,
       });
       track("convert-complete", { seconds: Math.round(result.seconds) });
+      await refreshHistory();
       announce("Audio ready. It is saved in this browser.");
     } catch (error) {
       if (synthesisController !== controller) return;

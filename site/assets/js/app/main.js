@@ -333,7 +333,10 @@ function syncHeader(state) {
 function syncAside(state) {
   const key = [
     state.history
-      .map((record) => `${record.documentId}:${record.updatedAt}`)
+      .map(
+        (record) =>
+          `${record.documentId}:${record.updatedAt}:${record.audioStatus ?? ""}`,
+      )
       .join(","),
     state.historyAvailable,
   ].join("|");
@@ -350,7 +353,10 @@ function syncHistoryContent(state) {
   const key = [
     state.historyAvailable,
     state.history
-      .map((record) => `${record.documentId}:${record.updatedAt}`)
+      .map(
+        (record) =>
+          `${record.documentId}:${record.updatedAt}:${record.audioStatus ?? ""}`,
+      )
       .join(","),
   ].join("|");
   if (key === lastHistoryKey) return;

@@ -1112,20 +1112,6 @@
   font-weight: 600;
 }
 
-.convert-progress__bar {
-  block-size: 0.5rem;
-  border-radius: 999px;
-  background: var(--surface-muted, #eef2f7);
-  overflow: hidden;
-}
-
-.convert-progress__fill {
-  block-size: 100%;
-  border-radius: 999px;
-  background: var(--accent, #2563eb);
-  transition: inline-size 0.3s ease;
-}
-
 .convert-progress__meta {
   color: var(--text-muted, #6b7280);
 }
@@ -1140,10 +1126,4 @@
 
 .audio-meta {
   color: var(--text-muted, #6b7280);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .convert-progress__fill {
-    transition: none;
-  }
 }
