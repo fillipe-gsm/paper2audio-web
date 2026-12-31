@@ -39,18 +39,31 @@ The Umami website id placeholder `__UMAMI_WEBSITE_ID__` is replaced by
 `build.mjs` from the `UMAMI_WEBSITE_ID` environment variable; when it is
 missing, analytics stay fully disabled.
 
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare (Workers Builds, static assets)
 
-The site is plain static HTML — no bundler, no framework. Pages is
-git-connected with:
+The site is plain static HTML — no bundler, no framework. It deploys as a
+**Workers static-assets-only project** (the dashboard's unified "Create an
+app" flow no longer offers Pages for new projects; this is the documented
+pivot from ticket #2). `wrangler.jsonc` points at `site-dist/` and maps
+unknown paths to the 404 page.
 
-- **Build command:** `node build.mjs`
-- **Build output directory:** `site-dist` (a pristine copy of `site/` plus
-  any deploy-time injections; the source tree is never modified)
-- **Framework preset:** None
-- **Production branch:** `main`; previews deploy automatically for PRs
+Workers Builds (git-connected) runs:
 
-Environment variables (set per environment in the Pages dashboard):
+- **Build command:** `npm ci && node build.mjs` (produces `site-dist/`, a
+  pristine copy of `site/` plus any deploy-time injections; the source tree
+  is never modified)
+- **Deploy command:** `npx wrangler deploy` (uses the pinned devDependency)
+- **Preview command:** `npx wrangler versions upload` (PR preview builds,
+  keep "Enable Preview builds" on)
+- **Path (advanced):** repo root — not `site-dist` (that field is the
+  working directory, not the output directory)
+- **Production branch:** `main`
+
+The project name must match the `name` in `wrangler.jsonc`
+(`paper2audio` → `paper2audio.<account>.workers.dev`). Local deploys use
+`npm run deploy`.
+
+Environment variables (set per environment in the dashboard):
 
 | Variable | Purpose | When |
 |---|---|---|
@@ -58,11 +71,13 @@ Environment variables (set per environment in the Pages dashboard):
 | `PTA_API_BASE` | extraction API origin (e.g. `https://api.paper2audio.dev`) | from ticket #3 on |
 
 Until the custom domain moves (cutover, #8), develop against the free
-`*.pages.dev` URL.
+`*.workers.dev` URL.
 
 **Routing note:** the app has no client-side routes — every page is a
-directory with its own `index.html`, which Pages serves natively. There is
-no `_redirects` file; unknown paths fall back to `site/404.html`.
+directory with its own `index.html`, served natively by the assets
+`auto-trailing-slash` handling. There is no `_redirects` file; unknown
+paths serve `site/404.html` with a 404 status
+(`not_found_handling: "404-page"`).
 
 ## SharedArrayBuffer / COOP-COEP header strategy
 
