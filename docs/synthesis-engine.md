@@ -1,0 +1,104 @@
+# Synthesis engine decision (ticket web #5)
+
+**Decision: adopt `kitten-tts-2-web` (KittenTTS 2) as the default engine —
+`nano` int4 for quality, `pico` int4 as the low-end option — with `kokoro-js`
+kept as the non-English fallback engine.** The synthesis worker (#6) builds on
+this; revisit if device listening tests (below) contradict the numbers.
+
+## What was evaluated
+
+| | kokoro-js (baseline) | kitten-tts-2-web (KittenTTS 2) | old `kitten-tts-nano-0.1` |
+|---|---|---|---|
+| Architecture | StyleTTS2-style, single-shot phonemes→waveform | LLM-style: text → autoregressive S3 codec tokens → codec decoder | Kokoro-style single-shot (same as kokoro) |
+| Model download (en) | ~92 MB (q8) | **nano 8.8 MB / pico 4.0 MB** (int4); int8 17.4 / 8.0 MB | 23.8 MB |
+| Voices payload | ~2 MB | 5.2 MB all / **0.5 MB per voice** (nano); 2.1 / 0.5 MB (pico) | 10 KB |
+| G2P | bundled phonemizer (misaki/espeak lineage) | **full JS port of the official front end** (misaki lexicon + CMUdict + BART for OOV + spaCy tokenizer/tagger; matches the Python package bit-for-bit on 748/748 test sentences) | espeak-ng only |
+| Languages (in-browser) | en solid; other languages depend on the bundled phonemizer (verify in #6) | **English only** (today) | en only |
+| Runtime maturity | mature, widely used | young community port, active (updated days before this spike), 0 stars, single maintainer | unmaintained lineage (superseded by KittenTTS 2) |
+| COOP/COEP needed | no (single-shot, WASM SIMD) | **no** (built-in 149 KB Rust WASM runtime, single-threaded; `onnxruntime-web` optional fallback) | n/a |
+
+Key research findings:
+
+- **KittenTTS 2 is not a phoneme→waveform model.** The upstream docstring is
+  explicit: unlike the old ONNX models, it reads *text*, generates S3 codec
+  tokens autoregressively, and decodes them with a codec. A hand-rolled
+  in-browser runtime would mean a JS tokenizer, an autoregressive loop with
+  the Python package's sampling/penalty logic, a second codec-decoder graph,
+  and a port of `kitten-text-processing` — far beyond a spike.
+- **The community port `red40maxxer/kitten-tts-2-web` solves exactly that**
+  (Apache-2.0, `NOTICE` kept in our vendored copy): worker-based inference,
+  Cache-API persistence of models/voices/G2P, sentence streaming, optional
+  per-voice packs, and the built-in Rust WASM runtime that makes
+  `onnxruntime-web` (and its 14.8 MB WASM + COEP pressure) optional.
+
+## Benchmarks
+
+Automated desktop runs (Chromium, WASM, single-threaded), same machine for
+both engines. **Caveat: this machine is heavily CPU-throttled — treat the
+kokoro numbers as pessimistic and the comparison as relative, not absolute.**
+
+| Engine | First load | Synthesis of ~28–32 s audio | RTF |
+|---|---|---|---|
+| kokoro-js q8 | ~92 MB, load measured in minutes | 55–160 s | **1.9 – 5.0** |
+| kitten pico int4 | ~8.5 MB | 3.9 s | **0.138** |
+| kitten nano int4 | ~13 MB | 9.2 s | **0.290** |
+
+Port author's published numbers (Chrome, real desktop, pico int4): WASM
+memory ~12 MB after load / ~43 MB during sentence synthesis; total renderer
+commit ~157–162 MB (vs 280–450 MB for `onnxruntime-web`); engine load
+~0.5–0.8 s vs ~7.6 s. iOS is untested upstream.
+
+### Device benchmarks — fill in from the spike page
+
+Run `/spike/` (deployed with the site; `noindex`), "Copy results JSON", paste
+rows here. Listen to the produced audio for quality judgement.
+
+| Device | Engine | First load | RTF | Audio quality notes |
+|---|---|---|---|---|
+| desktop (this machine) | _to be filled by user_ | | | |
+| mid-range Android | _to be filled by user_ | | | |
+| Safari/iOS | _to be filled by user_ | | | |
+
+## The multilingual trade-off (and the hybrid that resolves it)
+
+KittenTTS 2 upstream is multilingual (mini: 16 languages; nano/pico: 8
+languages, one model each), but the in-browser port covers **English only** —
+the non-English G2P (espeak-ng via `espeakng_loader`) is not ported. That
+would give up v1's multilingual reach, which is not acceptable by itself.
+
+Proposed hybrid for #6/#7:
+
+- **English papers** (the overwhelming majority of arXiv-style input):
+  kitten-tts-2-web, nano int4 — 13× model download, >10× synthesis speed in
+  the like-for-like run, lower memory.
+- **Non-English papers**: kokoro-js fallback — bigger download, but English
+  users never pay for it, and non-English users get working synthesis instead
+  of none. The worker picks the engine after the extraction response reveals
+  the language, and downloads only that engine's payload.
+
+This keeps both engines' payloads out of each other's critical path. If the
+port later ships an espeak-ng.wasm G2P for other languages, the kokoro
+fallback can be retired.
+
+## Risks
+
+- **Bus factor 1, unofficial port.** Mitigations: Apache-2.0 license, we
+  vendor the dist (`site/spike/kitten/`, refresh from upstream when
+  evaluating), the API surface we use is small (`load`, `stream`,
+  `phonemize`, `dispose`), and the synthesis worker can swap engines behind
+  one interface. Worst case: fork or fall back to kokoro-js.
+- **Upstream randomness**: the models add noise to the voice source, so runs
+  are not bit-identical — harmless for audiobooks, noted so nobody chases a
+  non-bug.
+- **Quality**: 17M/7M params vs Kokoro's 82M will sound worse for some
+  material; the listening tests above decide the default between nano and
+  pico (nano is the recommended default: RTF 0.29 is still 3.4× realtime).
+- **iOS untested** upstream; cover it in the device table before cutover.
+
+## How to reproduce
+
+- Deployed site: `/spike/` (pick engine + sample, listen, copy JSON).
+- Locally: `npm run dev` → `http://127.0.0.1:4173/spike/`.
+- The kitten dist is vendored at `site/spike/kitten/`; refresh from
+  `red40maxxer/kitten-tts-2-web` `dist/` when a new version lands (the spike
+  needs an explicit `assets:` path because of the vendored nesting).
