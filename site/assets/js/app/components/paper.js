@@ -1,36 +1,24 @@
 import { el } from "../dom.js";
 import { feedbackUrl } from "../feedback-link.js";
-import {
-  formatDateTime,
-  formatDuration,
-  kindLabel,
-} from "../format.js";
+import { formatDuration, formatMinutes, kindLabel } from "../format.js";
 import { icon } from "../icons.js";
 import { stepper } from "./stepper.js";
 
 /**
+ * Step 2: review the extracted structure. All sections are read in reading
+ * order; per-section selection may return later if there is demand.
+ *
  * @param {any} state
  * @returns {HTMLElement}
  */
 export function renderPaper(state) {
   const document = state.document;
-  const estimate = state.estimate;
-  const selected = new Map(
-    (estimate?.sections ?? []).map((section) => [section.id, section]),
-  );
+  const documentId = state.documentId;
 
-  const sections = (document.sections ?? []).map((section, index) => {
-    const estimateSection = selected.get(section.id);
-    const isSelected = Boolean(estimateSection?.selected);
-    const className = estimate
-      ? isSelected
-        ? "section-item is-selected"
-        : "section-item is-excluded"
-      : "section-item";
-
-    return el(
+  const sections = (document.sections ?? []).map((section, index) =>
+    el(
       "li",
-      { class: className },
+      { class: "section-item" },
       el("span", { class: "section-index" }, String(index + 1)),
       el(
         "span",
@@ -40,24 +28,16 @@ export function renderPaper(state) {
           "span",
           { class: "section-meta" },
           el("span", {}, `p. ${section.start_page}–${section.end_page}`),
-          el("span", {}, formatDuration(section.seconds)),
+          el(
+            "span",
+            {},
+            formatMinutes(section.estimated_minutes * 60),
+          ),
+          el("span", {}, `${section.chunk_texts?.length ?? 0} chunks`),
         ),
       ),
-      el(
-        "span",
-        { class: "section-state" },
-        estimate
-          ? el(
-              "span",
-              {
-                class: `chip ${isSelected ? "chip--success" : "chip--warning"}`,
-              },
-              isSelected ? "Included" : "After budget",
-            )
-          : el("span", { class: "chip" }, kindLabel(section.kind)),
-      ),
-    );
-  });
+    ),
+  );
 
   return el(
     "section",
@@ -78,7 +58,7 @@ export function renderPaper(state) {
         el(
           "p",
           { class: "card-lede" },
-          "Check the detected sections before choosing a voice and budget. Sections are always read in order; a budget can only trim from the end.",
+          "Check the detected sections. Voice synthesis runs in your browser and arrives in the next update.",
         ),
       ),
       el(
@@ -107,7 +87,7 @@ export function renderPaper(state) {
           ? el("p", { class: "paper-authors", dir: "auto" }, document.authors)
           : null,
       ),
-      el("span", { class: "status-chip status-chip--success" }, "Analyzed"),
+      el("span", { class: "status-chip status-chip--success" }, "Extracted"),
     ),
     el(
       "ul",
@@ -115,27 +95,37 @@ export function renderPaper(state) {
       el(
         "li",
         { class: "meta-item" },
-        el("strong", {}, String(document.page_count ?? "—")),
+        el("strong", {}, String(document.metadata?.Pages ?? "—")),
         "pages",
       ),
       el(
         "li",
         { class: "meta-item" },
-        el("strong", {}, String(document.totals?.sections ?? document.sections.length)),
+        el("strong", {}, String(document.sections?.length ?? 0)),
         "sections",
       ),
       el(
         "li",
         { class: "meta-item" },
-        el("strong", {}, formatDuration(document.totals?.seconds)),
+        el("strong", {}, formatMinutes(document.estimated_minutes * 60)),
         "estimated",
       ),
-      el(
-        "li",
-        { class: "meta-item" },
-        "available until ",
-        el("strong", {}, formatDateTime(document.expires_at)),
-      ),
+      documentId
+        ? el(
+            "li",
+            { class: "meta-item" },
+            el(
+              "button",
+              {
+                class: "link-button",
+                type: "button",
+                "data-action": "download-pdf",
+                "data-document-id": documentId,
+              },
+              "Download the original PDF",
+            ),
+          )
+        : null,
     ),
     document.abstract
       ? el(
@@ -164,9 +154,7 @@ export function renderPaper(state) {
       el(
         "span",
         { class: "muted small" },
-        estimate
-          ? "Selected sections are read; the rest are not rendered."
-          : "The estimate below shows what the conversion will cover.",
+        "All sections are read in reading order.",
       ),
     ),
     sections.length > 0
@@ -178,7 +166,7 @@ export function renderPaper(state) {
       el(
         "a",
         {
-          href: feedbackUrl("extraction", document.document_id),
+          href: feedbackUrl("extraction", document.slug || ""),
           target: "_blank",
           rel: "noreferrer",
         },

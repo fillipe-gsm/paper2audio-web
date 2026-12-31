@@ -1,44 +1,19 @@
 import { el } from "../dom.js";
 import {
   formatDateTime,
-  formatDuration,
   formatRelative,
 } from "../format.js";
 import { icon } from "../icons.js";
 
 /**
  * @param {any} record
- * @returns {{ label: string, className: string }}
- */
-function recordStatus(record) {
-  const status = record.job?.status;
-  if (!status) return { label: "Ready to convert", className: "chip" };
-  if (status === "succeeded") {
-    return record.job?.partial
-      ? { label: "Partial", className: "chip chip--warning" }
-      : { label: "Ready", className: "chip chip--success" };
-  }
-  if (status === "cancelled") {
-    return { label: "Cancelled", className: "chip chip--warning" };
-  }
-  if (status === "failed") {
-    return { label: "Failed", className: "chip chip--danger" };
-  }
-  if (status === "queued" || status === "running") {
-    return { label: "In progress", className: "chip chip--accent" };
-  }
-  return { label: status, className: "chip" };
-}
-
-/**
- * @param {any} record
  * @returns {string}
  */
 function recordMeta(record) {
-  const status = recordStatus(record);
-  const pieces = [status.label, formatRelative(record.updatedAt)];
-  if (record.job?.result?.duration_seconds != null) {
-    pieces.push(formatDuration(record.job.result.duration_seconds));
+  const pieces = [formatRelative(record.updatedAt)];
+  const sections = record.document?.sections?.length;
+  if (Number.isFinite(Number(sections)) && Number(sections) > 0) {
+    pieces.push(`${sections} sections`);
   }
   return pieces.join(" · ");
 }
@@ -109,7 +84,7 @@ export function renderHistoryPreview(state) {
     el(
       "p",
       { class: "form-note" },
-      "Stored locally, never on another device. Records disappear at the server's retention window.",
+      "Stored locally, never on another device.",
     ),
   );
 }
@@ -152,7 +127,7 @@ export function renderHistoryDialog(state) {
       el(
         "p",
         { class: "small" },
-        "Upload a PDF and it will appear here with its job state and downloaded audio.",
+        "Upload a PDF and it will appear here with its extracted sections.",
       ),
     );
   }
@@ -163,18 +138,13 @@ export function renderHistoryDialog(state) {
     el(
       "p",
       { class: "muted small" },
-      "History is local to this browser. It contains the original PDF and any audio you download, until the document's retention window ends. Anyone using this browser profile can open these records.",
+      "History is local to this browser. It contains the original PDF and the extracted sections; nothing is stored on the server. Anyone using this browser profile can open these records.",
     ),
     el(
       "ul",
       { class: "history-list" },
-      records.map((record) => {
-        const status = recordStatus(record);
-        const audioCount = Object.keys(record.audio ?? {}).length;
-        const expires = Date.parse(record.expiresAt);
-        const expired = Number.isFinite(expires) && expires <= Date.now();
-
-        return el(
+      records.map((record) =>
+        el(
           "li",
           { class: "history-item" },
           el(
@@ -184,27 +154,21 @@ export function renderHistoryDialog(state) {
             el(
               "p",
               { class: "history-item__meta" },
-              el("span", { class: status.className }, status.label),
               el("span", {}, formatRelative(record.updatedAt)),
               el(
                 "span",
                 {},
-                expired
-                  ? `Expired ${formatDateTime(record.expiresAt)}`
-                  : `Until ${formatDateTime(record.expiresAt)}`,
+                `Saved ${formatDateTime(record.createdAt)}`,
               ),
-              record.job?.result?.duration_seconds != null
+              record.document?.sections?.length
                 ? el(
                     "span",
                     {},
-                    formatDuration(record.job.result.duration_seconds),
+                    `${record.document.sections.length} sections`,
                   )
                 : null,
               record.pdf
                 ? el("span", { class: "chip" }, "PDF saved")
-                : null,
-              audioCount > 0
-                ? el("span", { class: "chip chip--success" }, "Audio saved")
                 : null,
             ),
           ),
@@ -218,7 +182,6 @@ export function renderHistoryDialog(state) {
                 type: "button",
                 "data-action": "restore",
                 "data-document-id": record.documentId,
-                disabled: expired,
               },
               "Open",
             ),
@@ -248,8 +211,8 @@ export function renderHistoryDialog(state) {
               "Delete",
             ),
           ),
-        );
-      }),
+        ),
+      ),
     ),
     el(
       "div",
@@ -257,7 +220,7 @@ export function renderHistoryDialog(state) {
       el(
         "p",
         { class: "form-note" },
-        "Forgetting removes local PDFs and audio. It does not delete the server copy.",
+        "Forgetting removes the local PDFs and extracted text. There is no server copy.",
       ),
       el(
         "button",
