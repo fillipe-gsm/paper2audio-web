@@ -152,15 +152,11 @@ export function renderResult(state) {
   const job = state.job;
   if (job.status === "failed") return renderFailed(state);
 
-  const document = state.document;
   const artifacts = job.result?.artifacts ?? {};
   const formats = Object.keys(artifacts);
   const preferred = ["m4b", "mp3", "ogg"].find((format) =>
     formats.includes(format),
   );
-  const partial = Boolean(job.partial) || job.status === "cancelled";
-  const totalSections = Number(document?.totals?.sections ?? job.sections_total);
-  const renderedSections = Number(job.sections_done);
 
   const downloadButtons = formats.map((format) => {
     const artifact = artifacts[format];
@@ -225,7 +221,7 @@ export function renderResult(state) {
         el(
           "h1",
           { class: "card-title", tabindex: "-1", "data-view-heading": "true" },
-          partial ? "Your partial audiobook is ready" : "Your audiobook is ready",
+          "Your audiobook is ready",
         ),
         el(
           "p",
@@ -236,37 +232,14 @@ export function renderResult(state) {
       el(
         "span",
         {
-          class: partial
-            ? "status-chip status-chip--warning"
-            : "status-chip status-chip--success",
+          class:
+            job.status === "cancelled"
+              ? "status-chip status-chip--warning"
+              : "status-chip status-chip--success",
         },
-        partial ? "Partial" : "Complete",
+        job.status === "cancelled" ? "Cancelled" : "Complete",
       ),
     ),
-    partial
-      ? el(
-          "div",
-          { class: "partial-banner", role: "status" },
-          icon("alert", { size: 22 }),
-          el(
-            "div",
-            { class: "partial-banner__body" },
-            el(
-              "p",
-              { class: "partial-banner__title" },
-              job.status === "cancelled"
-                ? "Conversion cancelled"
-                : "This is a partial audiobook",
-            ),
-            el(
-              "p",
-              { class: "small" },
-              `${renderedSections} of ${totalSections} sections were rendered. The remaining sections were not produced. `,
-              "Starting a new job for the rest re-renders from the beginning; the API does not currently resume a previous job's cache.",
-            ),
-          ),
-        )
-      : null,
     el(
       "div",
       { class: "result-grid" },
@@ -376,7 +349,7 @@ export function renderResult(state) {
         "summary",
         {},
         "Sections in this audiobook",
-        el("span", { class: "muted small" }, `${renderedSections} rendered`),
+        el("span", { class: "muted small" }, `${renderedRows.length} rendered`),
       ),
       el(
         "div",

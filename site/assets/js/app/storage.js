@@ -27,7 +27,6 @@
  * @property {any | null} estimate
  * @property {Record<string, any>} analysis
  * @property {string} voice
- * @property {string | number} maxMinutes
  * @property {string[]} formats
  * @property {string | null} jobId
  * @property {any | null} job

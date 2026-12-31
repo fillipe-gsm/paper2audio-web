@@ -206,9 +206,7 @@ export function renderJob(state) {
       el(
         "span",
         { class: "muted small" },
-        job.partial
-          ? "Only the sections covered by your budget are included."
-          : "Sections are processed in reading order.",
+        "Sections are processed in reading order.",
       ),
     ),
     el("ol", { class: "job-section-list" }, rows),

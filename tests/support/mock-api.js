@@ -40,45 +40,6 @@ export function fullScenario() {
 }
 
 /**
- * A budget-clamped conversion: two of three sections fit.
- * @returns {{ capabilities: any, voices: any, document: any, estimate: any, jobs: any[] }}
- */
-export function partialScenario() {
-  const estimate = clone(fixture("estimate.json"));
-  estimate.available_credits = 0.42;
-  estimate.selection = {
-    mode: "all",
-    max_seconds: 240,
-    selected_sections: 2,
-    selected_seconds: 240,
-    selected_credits: 0.4,
-    truncated: true,
-    stops_after: "s2",
-    fits_budget: false,
-  };
-  estimate.sections = estimate.sections.map((section) => ({
-    ...section,
-    selected: section.id !== "s3",
-  }));
-
-  const queued = clone(fixture("job-queued.json"));
-  queued.partial = true;
-  queued.sections_total = 2;
-  queued.sections = queued.sections.slice(0, 2);
-  queued.quoted_seconds = 240;
-  queued.quoted_credits = 0.4;
-  queued.chars_total = 7200;
-
-  return {
-    capabilities: clone(fixture("capabilities.json")),
-    voices: clone(fixture("voices.json")),
-    document: clone(fixture("document.json")),
-    estimate,
-    jobs: [queued, clone(fixture("job-partial.json"))],
-  };
-}
-
-/**
  * @param {import("@playwright/test").Route} route
  * @param {any} json
  * @param {number} [status]

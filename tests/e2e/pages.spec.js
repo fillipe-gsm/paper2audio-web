@@ -151,7 +151,7 @@ test("the converter boots into the upload step without an account", async ({
   ).toBeVisible();
   await expect(page.getByText("Your credits")).toHaveCount(0);
   await expect(page.getByText("0.42")).toHaveCount(0);
-  await expect(page.getByText(/10 uploads per day/)).toBeVisible();
+  await expect(page.getByText(/up to 256 MB, 400 pages/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Analyze PDF" })).toBeDisabled();
 });
 

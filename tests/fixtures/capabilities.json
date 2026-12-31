@@ -1,6 +1,6 @@
 {
-  "max_upload_mb": 50,
-  "max_pages": 60,
+  "max_upload_mb": 256,
+  "max_pages": 400,
   "retention_days": 7,
   "formats": [
     "m4b",

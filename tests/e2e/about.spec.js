@@ -16,12 +16,12 @@ test("the about page explains who runs the service and how to get in touch", asy
   const main = page.locator("main");
   await expect(main).toContainText("Fillipe Goulart");
   await expect(main).toContainText("built and run by Fillipe Goulart");
-  await expect(main).toContainText("Since this is a public beta");
+  await expect(main).toContainText("Since this is a one-person project");
   await expect(main).not.toContainText("CPU queue");
   await expect(main).toContainText("Complex equations");
   await expect(main).toContainText("Extraction can miss things");
   await expect(main).toContainText("Scanned PDFs are not supported yet");
-  await expect(main).toContainText("7 days after upload");
+  await expect(main).toContainText("not stored on the server");
   await expect(main).toContainText("Forget this device");
 
   await expect(

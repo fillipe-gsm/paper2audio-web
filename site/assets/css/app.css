@@ -30,30 +30,6 @@
   color: var(--ink);
 }
 
-.beta-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.22rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.beta-badge::before {
-  content: "";
-  flex: none;
-  inline-size: 0.4rem;
-  block-size: 0.4rem;
-  border-radius: 50%;
-  background: currentColor;
-}
 
 .brand-mark {
   display: grid;
@@ -752,27 +728,6 @@
 
 .job-section.is-skipped {
   opacity: 0.62;
-}
-
-.partial-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin-block-end: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.partial-banner__body {
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.partial-banner__title {
-  font-weight: 800;
 }
 
 .result-grid {
