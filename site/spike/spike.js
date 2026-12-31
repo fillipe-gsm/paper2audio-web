@@ -166,6 +166,11 @@ async function runKitten(sampleText, variant) {
   const tts = await KittenTTS.load({
     model: variant,
     weights: "int4",
+    // Models are self-hosted from this origin: Hugging Face's edge behaves
+    // inconsistently for cross-origin browser fetches from the branch-preview
+    // *.workers.dev domains (curl sees CORS headers, Chromium gets none),
+    // which broke first-load there. Self-hosting is also the plan for #6.
+    hub: new URL("./models/", import.meta.url).href,
     // The vendored dist sits one level deeper than upstream's dist/, so the
     // default `../assets/` resolution needs an explicit path.
     assets: new URL("./kitten/assets/", import.meta.url).href,
