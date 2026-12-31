@@ -29,13 +29,57 @@ deterministic fake of the API on Playwright pages, and unit tests stub
 
 ## Configuration
 
-`site/assets/js/app/config.js` defaults to a same-origin API. A deployment
-may inject `__PTA_CONFIG__` (via `config.js` replacement) to point at a
-different API origin — required when the UI is served from Cloudflare Pages
-and the extraction API lives on its own host.
+`site/assets/js/app/config.js` defaults to a same-origin API. Deployments
+inject `window.__PTA_CONFIG__` (via `build.mjs`, from the `PTA_API_BASE`
+environment variable) to point at a different API origin — required when
+the UI is served from Cloudflare Pages and the extraction API lives on its
+own host.
 
-The Umami website id placeholder `__UMAMI_WEBSITE_ID__` is replaced at
-deploy time; when it is missing, analytics stay fully disabled.
+The Umami website id placeholder `__UMAMI_WEBSITE_ID__` is replaced by
+`build.mjs` from the `UMAMI_WEBSITE_ID` environment variable; when it is
+missing, analytics stay fully disabled.
+
+## Deploying to Cloudflare Pages
+
+The site is plain static HTML — no bundler, no framework. Pages is
+git-connected with:
+
+- **Build command:** `node build.mjs`
+- **Build output directory:** `site-dist` (a pristine copy of `site/` plus
+  any deploy-time injections; the source tree is never modified)
+- **Framework preset:** None
+- **Production branch:** `main`; previews deploy automatically for PRs
+
+Environment variables (set per environment in the Pages dashboard):
+
+| Variable | Purpose | When |
+|---|---|---|
+| `UMAMI_WEBSITE_ID` | Umami website id; unset keeps analytics off | once the VM-hosted Umami site is registered |
+| `PTA_API_BASE` | extraction API origin (e.g. `https://api.paper2audio.dev`) | from ticket #3 on |
+
+Until the custom domain moves (cutover, #8), develop against the free
+`*.pages.dev` URL.
+
+**Routing note:** the app has no client-side routes — every page is a
+directory with its own `index.html`, which Pages serves natively. There is
+no `_redirects` file; unknown paths fall back to `site/404.html`.
+
+## SharedArrayBuffer / COOP-COEP header strategy
+
+Recorded before the synthesis worker ticket (#6), as agreed in staging
+(paper2audio-extraction `staging/Caddyfile`):
+
+- **Production serves no COOP/COEP headers.** `Cross-Origin-Embedder-Policy`
+  would break third-party ad iframes (the ads ticket #9), and nothing in the
+  v2 plan needs `SharedArrayBuffer`:
+  - M4B assembly is pure JavaScript (no `ffmpeg.wasm`) — #7;
+  - the synthesis worker uses single-threaded WASM (SIMD) — kokoro-js and
+    the KittenTTS spike (#5/#6) run without SAB.
+- If a multithreading experiment ever needs SAB, opt in *locally only* by
+  uncommenting the header block in the extraction repo's
+  `staging/Caddyfile`. `Cross-Origin-Embedder-Policy: credentialless` is the
+  documented fallback (keeps third-party iframes loadable in Chromium) — and
+  a decision to ship it would have to be revisited against #9 first.
 
 ## License
 
