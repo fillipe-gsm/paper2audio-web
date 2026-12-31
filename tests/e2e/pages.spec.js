@@ -137,10 +137,8 @@ test("the landing page fits a phone viewport", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("the converter boots into the upload step without an account", async ({
-  page,
-}) => {
-  await installMockApi(page, fullScenario());
+test("the converter boots straight into the upload step", async ({ page }) => {
+  // v2 boots without any server round trip: no capabilities, no voices.
   await page.goto("/app/");
 
   await expect(
@@ -149,10 +147,11 @@ test("the converter boots into the upload step without an account", async ({
       name: "Turn a paper into an audiobook",
     }),
   ).toBeVisible();
-  await expect(page.getByText("Your credits")).toHaveCount(0);
-  await expect(page.getByText("0.42")).toHaveCount(0);
   await expect(page.getByText(/up to 256 MB, 400 pages/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Analyze PDF" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Extract text" })).toBeDisabled();
+  await expect(
+    page.getByText("Human verification is not configured in this environment."),
+  ).toBeVisible();
 });
 
 test("the app has no serious automated accessibility violations", async ({
@@ -189,7 +188,7 @@ test("rejects a non-PDF before uploading", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText(
     "That file does not look like a PDF",
   );
-  await expect(page.getByRole("button", { name: "Analyze PDF" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Extract text" })).toBeDisabled();
 });
 
 test("the layout fits a phone viewport", async ({ page }) => {

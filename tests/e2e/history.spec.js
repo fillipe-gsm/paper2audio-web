@@ -4,7 +4,7 @@ import { fullScenario, installMockApi } from "../support/mock-api.js";
 
 const PDF = Buffer.from("%PDF-1.4\n% history fixture\n%%EOF\n");
 
-test("a finished conversion can be reopened from local history after reload", async ({
+test("an extracted paper survives a reload through local history", async ({
   page,
 }) => {
   await installMockApi(page, fullScenario());
@@ -15,19 +15,10 @@ test("a finished conversion can be reopened from local history after reload", as
     mimeType: "application/pdf",
     buffer: PDF,
   });
-  await page.getByRole("button", { name: "Analyze PDF" }).click();
+  await page.getByRole("button", { name: "Extract text" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Review your paper" }),
   ).toBeVisible();
-
-  await page.getByRole("button", { name: /Start conversion/ }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Start conversion" })
-    .click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Your audiobook is ready" }),
-  ).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await expect(
@@ -52,10 +43,43 @@ test("a finished conversion can be reopened from local history after reload", as
   await dialog.getByRole("button", { name: "Open" }).click();
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Your audiobook is ready" }),
+    page.getByRole("heading", { level: 1, name: "Review your paper" }),
   ).toBeVisible();
-  await expect(page.locator("audio")).toHaveAttribute(
-    "src",
-    /\/v1\/jobs\/job_test\/audio\?format=m4b/,
-  );
+  await expect(page.getByText("1. Introduction")).toBeVisible();
+});
+
+test("history entries can be deleted and the device forgotten", async ({
+  page,
+}) => {
+  await installMockApi(page, fullScenario());
+  await page.goto("/app/");
+
+  await page.locator("#pdf-input").setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await page.getByRole("button", { name: "Extract text" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Review your paper" }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("button", { name: /History/ })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Turn a paper into an audiobook",
+    }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("No conversions are stored");
 });

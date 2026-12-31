@@ -1,79 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_ANALYSIS,
-  defaultOptions,
-  initialState,
-  viewOf,
-} from "../../site/assets/js/app/flow.js";
-
-const capabilities = {
-  defaults: { voice: "af_heart", formats: ["m4b"] },
-  languages: [
-    {
-      code: "a",
-      label: "American English",
-      default_voice: "af_heart",
-      voices: ["af_heart", "am_adam"],
-    },
-  ],
-};
+import { initialState, viewOf } from "../../site/assets/js/app/flow.js";
 
 describe("viewOf", () => {
-  it("shows the boot screen first", () => {
-    expect(viewOf(initialState())).toBe("boot");
+  it("starts on the upload view without any server round trip", () => {
+    expect(viewOf(initialState())).toBe("upload");
   });
 
-  it("derives the view from the document and job", () => {
+  it("moves to the review view once a document is extracted", () => {
     const state = initialState();
-    state.boot = "ready";
-    expect(viewOf(state)).toBe("upload");
-
-    state.document = { document_id: "doc_a" };
-    expect(viewOf(state)).toBe("paper");
-
-    state.job = { job_id: "job_a", status: "running" };
-    expect(viewOf(state)).toBe("job");
-
-    state.job.status = "succeeded";
-    expect(viewOf(state)).toBe("result");
-  });
-
-  it("treats failed and cancelled jobs as finished", () => {
-    const state = initialState();
-    state.boot = "ready";
-    state.job = { job_id: "job_a", status: "failed" };
-    expect(viewOf(state)).toBe("result");
-    state.job.status = "cancelled";
-    expect(viewOf(state)).toBe("result");
+    state.document = { slug: "some-paper", sections: [] };
+    state.documentId = "some-paper-abc123";
+    expect(viewOf(state)).toBe("review");
   });
 });
 
-describe("defaultOptions", () => {
-  it("uses the configured default voice and formats", () => {
-    const options = defaultOptions(capabilities, [
-      { id: "af_heart" },
-      { id: "am_adam" },
-    ]);
-
-    expect(options.voice).toBe("af_heart");
-    expect(options.formats).toEqual(["m4b"]);
-    expect(options.analysis).toEqual(DEFAULT_ANALYSIS);
-    expect(options.analysis).not.toBe(DEFAULT_ANALYSIS);
-  });
-
-  it("falls back to the first available voice", () => {
-    const options = defaultOptions(
-      { ...capabilities, defaults: { voice: "pf_dora", formats: ["mp3", "m4b"] } },
-      [{ id: "af_heart" }],
-    );
-
-    expect(options.voice).toBe("af_heart");
-    expect(options.formats).toEqual(["mp3", "m4b"]);
-  });
-
-  it("falls back to the capability default when the catalog is empty", () => {
-    const options = defaultOptions(capabilities, []);
-    expect(options.voice).toBe("af_heart");
+describe("initialState", () => {
+  it("tracks the local record id alongside the document", () => {
+    const state = initialState();
+    expect(state.document).toBeNull();
+    expect(state.documentId).toBeNull();
+    expect(state.upload.active).toBe(false);
+    expect(state.history).toEqual([]);
   });
 });

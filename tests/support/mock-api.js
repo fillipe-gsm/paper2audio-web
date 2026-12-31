@@ -22,21 +22,12 @@ function clone(value) {
 }
 
 /**
- * A full conversion: the whole paper fits the budget.
- * @returns {{ capabilities: any, voices: any, document: any, estimate: any, jobs: any[] }}
+ * The one v2 scenario: a successful extraction returning three sections.
+ *
+ * @returns {{ document: any }}
  */
 export function fullScenario() {
-  return {
-    capabilities: clone(fixture("capabilities.json")),
-    voices: clone(fixture("voices.json")),
-    document: clone(fixture("document.json")),
-    estimate: clone(fixture("estimate.json")),
-    jobs: [
-      clone(fixture("job-queued.json")),
-      clone(fixture("job-running.json")),
-      clone(fixture("job-succeeded.json")),
-    ],
-  };
+  return { document: clone(fixture("extract.json")) };
 }
 
 /**
@@ -54,142 +45,40 @@ async function json(route, jsonBody, status = 200, headers = {}) {
 }
 
 /**
- * Install a deterministic fake of the paper-to-audio API on a Playwright page.
- * The real server is not started for these tests; uploads, polling, and
- * downloads all stay inside the browser.
+ * Install a deterministic fake of the extraction API on a Playwright page.
+ * The real server is not started for these tests; the upload and its
+ * response stay inside the browser.
  *
  * @param {import("@playwright/test").Page} page
- * @param {{ capabilities?: any, voices?: any, document?: any, estimate?: any, jobs?: any[] }} scenario
+ * @param {{ document?: any }} [scenario]
  * @returns {Promise<{ requests: string[], feedbacks: any[] }>}
  */
-export async function installMockApi(page, scenario) {
-  const now = Date.now();
-  const expiresAt = new Date(now + 7 * 86_400_000).toISOString();
+export async function installMockApi(page, scenario = {}) {
   const state = {
-    capabilities: scenario.capabilities ?? clone(fixture("capabilities.json")),
-    voices: scenario.voices ?? clone(fixture("voices.json")),
-    document: scenario.document ?? clone(fixture("document.json")),
-    estimate: scenario.estimate ?? clone(fixture("estimate.json")),
-    jobs: scenario.jobs ?? [clone(fixture("job-succeeded.json"))],
-    pollIndex: 0,
+    document: scenario.document ?? clone(fixture("extract.json")),
     feedbacks: [],
   };
-  state.document.expires_at = expiresAt;
-  for (const job of state.jobs) job.expires_at = expiresAt;
   const requests = [];
 
-  await page.route("**/v1/**", async (route) => {
+  await page.route("**/extract", async (route) => {
     const request = route.request();
-    const url = new URL(request.url());
-    const path = url.pathname;
-    const method = request.method();
-    requests.push(`${method} ${path}${url.search}`);
+    requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    return await json(route, state.document, 200);
+  });
 
-    try {
-      if (method === "GET" && path === "/v1/capabilities") {
-        return await json(route, state.capabilities);
-      }
-
-      if (method === "GET" && path === "/v1/voices") {
-        return await json(route, state.voices);
-      }
-
-      if (method === "POST" && path === "/v1/documents") {
-        return await json(route, state.document, 201);
-      }
-
-      if (method === "POST" && path === "/v1/feedback") {
-        const feedback = request.postDataJSON();
-        state.feedbacks.push(feedback);
-        return await json(
-          route,
-          {
-            feedback_id: state.feedbacks.length,
-            stage: feedback.stage,
-            created_at: new Date().toISOString(),
-          },
-          201,
-        );
-      }
-
-      if (
-        method === "POST" &&
-        path === `/v1/documents/${state.document.document_id}/estimate`
-      ) {
-        return await json(route, state.estimate);
-      }
-
-      if (method === "GET" && path === `/v1/documents/${state.document.document_id}`) {
-        return await json(route, state.document);
-      }
-
-      if (
-        method === "DELETE" &&
-        path === `/v1/documents/${state.document.document_id}`
-      ) {
-        return await route.fulfill({ status: 204, body: "" });
-      }
-
-      if (method === "POST" && path === "/v1/jobs") {
-        state.pollIndex = 0;
-        const queued = state.jobs[0];
-        return await json(route, queued, 202, {
-          Location: `/v1/jobs/${queued.job_id}`,
-        });
-      }
-
-      const jobMatch = /^\/v1\/jobs\/([^/]+)(\/audio|\/cancel)?$/.exec(path);
-      if (jobMatch) {
-        const jobId = jobMatch[1];
-        const suffix = jobMatch[2];
-
-        if (suffix === "/audio") {
-          return await route.fulfill({
-            status: 200,
-            headers: {
-              "Content-Type": "audio/mp4",
-              "Content-Disposition": 'attachment; filename="deep-learning.m4b"',
-            },
-            body: Buffer.from("fake-m4b-bytes"),
-          });
-        }
-
-        if (suffix === "/cancel") {
-          const current =
-            state.jobs[Math.min(state.pollIndex, state.jobs.length - 1)];
-          return await json(route, current, 202);
-        }
-
-        state.pollIndex += 1;
-        const job =
-          state.jobs[Math.min(state.pollIndex, state.jobs.length - 1)];
-        return await json(route, { ...job, job_id: jobId });
-      }
-
-      return await json(
-        route,
-        {
-          error: {
-            code: "not_found",
-            message: `No mock for ${method} ${path}`,
-            retryable: false,
-          },
-        },
-        404,
-      );
-    } catch (error) {
-      return await json(
-        route,
-        {
-          error: {
-            code: "mock_error",
-            message: error instanceof Error ? error.message : String(error),
-            retryable: false,
-          },
-        },
-        500,
-      );
-    }
+  await page.route("**/v1/feedback", async (route) => {
+    const request = route.request();
+    const feedback = request.postDataJSON();
+    state.feedbacks.push(feedback);
+    return await json(
+      route,
+      {
+        feedback_id: state.feedbacks.length,
+        stage: feedback.stage,
+        created_at: new Date().toISOString(),
+      },
+      201,
+    );
   });
 
   return { requests, feedbacks: state.feedbacks };

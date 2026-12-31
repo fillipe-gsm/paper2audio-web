@@ -18,21 +18,12 @@ function record(documentId, overrides = {}) {
     title: `Paper ${documentId}`,
     authors: "Ada Lovelace",
     createdAt: "2026-01-01T00:00:00.000Z",
-    expiresAt: "2099-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     pdf: null,
     pdfName: null,
     pdfType: "application/pdf",
     pdfSize: null,
-    document: { document_id: documentId },
-    estimate: null,
-    analysis: {},
-    voice: "af_heart",
-    formats: ["m4b"],
-    jobId: null,
-    job: null,
-    audio: {},
-    audioMeta: {},
+    document: { slug: documentId, sections: [{ id: "s1" }] },
     ...overrides,
   };
 }
@@ -54,7 +45,7 @@ describe("history storage", () => {
     expect(stored).toMatchObject({
       documentId: "doc_a",
       title: "Paper doc_a",
-      voice: "af_heart",
+      document: { slug: "doc_a" },
     });
   });
 
@@ -108,17 +99,14 @@ describe("history storage", () => {
     expect(await getConversion("doc_b")).toBeNull();
   });
 
-  it("prunes expired records", async () => {
-    await putConversion(
-      record("expired", { expiresAt: "2000-01-01T00:00:00.000Z" }),
-    );
-    await putConversion(record("valid"));
+  it("prunes nothing when under the record cap", async () => {
+    await putConversion(record("doc_a"));
+    await putConversion(record("doc_b"));
 
-    const result = await pruneExpired(Date.parse("2030-01-01T00:00:00.000Z"), 20);
+    const result = await pruneExpired(Date.now(), 20);
 
-    expect(result.removed).toBe(1);
-    expect(result.kept.map((item) => item.documentId)).toEqual(["valid"]);
-    expect(await getConversion("expired")).toBeNull();
+    expect(result.removed).toBe(0);
+    expect(result.kept).toHaveLength(2);
   });
 
   it("keeps only the newest N records", async () => {
@@ -126,7 +114,7 @@ describe("history storage", () => {
     await putConversion(record("middle", { updatedAt: "2026-02-01T00:00:00.000Z" }));
     await putConversion(record("new", { updatedAt: "2026-03-01T00:00:00.000Z" }));
 
-    const result = await pruneExpired(Date.parse("2030-01-01T00:00:00.000Z"), 2);
+    const result = await pruneExpired(Date.now(), 2);
 
     expect(result.removed).toBe(1);
     expect(result.kept.map((item) => item.documentId)).toEqual(["new", "middle"]);
