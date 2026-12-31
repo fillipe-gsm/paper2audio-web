@@ -21,7 +21,9 @@
     "test:e2e:install": "playwright install --with-deps",
     "typecheck": "tsc --noEmit",
     "api:types": "openapi-typescript http://127.0.0.1:8000/openapi.json -o site/assets/js/app/api-schema.d.ts",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "deploy": "wrangler deploy",
+    "preview:remote": "wrangler versions upload"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -30,6 +32,7 @@
     "happy-dom": "^21.0.4",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

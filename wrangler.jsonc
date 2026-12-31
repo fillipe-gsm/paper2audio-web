@@ -1,0 +1,22 @@
+// Cloudflare Workers Builds configuration: static-assets-only deployment.
+//
+// The dashboard's unified "Create an app" flow no longer offers Pages for
+// new projects, so the site deploys as a Workers project whose only content
+// is static assets (no script, no bindings). Cloudflare Builds runs:
+//
+//   build:   npm ci && node build.mjs   (produces site-dist/, see build.mjs)
+//   deploy:  npx wrangler deploy        (non-production branches: versions upload)
+//
+// The "name" must match the Workers Builds project name in the dashboard;
+// it determines the <name>.<account>.workers.dev preview URL.
+{
+  "name": "paper2audio",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./site-dist",
+    // Unknown paths serve site-dist/404.html with a 404 status (the app has
+    // no client-side routes; directory index.html files are served natively
+    // by the default auto-trailing-slash html handling).
+    "not_found_handling": "404-page"
+  }
+}
