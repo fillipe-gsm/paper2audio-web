@@ -1,4 +1,3 @@
-import { api } from "./api.js";
 import { createActions, initialState, viewOf } from "./flow.js";
 import { createStore } from "./state.js";
 import { el, focusSoon, qs, qsa } from "./dom.js";
@@ -6,13 +5,7 @@ import { icon } from "./icons.js";
 import { renderHeader } from "./components/header.js";
 import { renderUpload } from "./components/upload.js";
 import { renderPaper } from "./components/paper.js";
-import {
-  renderConvertButton,
-  renderEstimateSummary,
-  renderOptions,
-} from "./components/estimate.js";
-import { applyJobProgress, renderJob } from "./components/job.js";
-import { renderResult } from "./components/player.js";
+import { renderTurnstile } from "./turnstile.js";
 import {
   renderHistoryDialog,
   renderHistoryPreview,
@@ -66,28 +59,11 @@ let lastHistoryKey = "";
  * @returns {string}
  */
 function mainKey(state) {
-  const view = viewOf(state);
-  const estimateSignature = state.estimate
-    ? [
-        state.estimate.voice,
-        state.estimate.selection?.selected_sections,
-        state.estimate.selection?.selected_seconds,
-      ].join(":")
-    : "";
-
   return [
-    state.boot,
-    view,
-    state.document?.document_id ?? "",
-    state.job?.job_id ?? "",
-    state.job?.status ?? "",
-    (state.job?.sections ?? []).map((section) => section.status).join(","),
+    state.document?.slug ?? "",
     state.upload.file?.name ?? "",
     state.upload.active ? "1" : "0",
-    estimateSignature,
-    state.estimateBusy ? "1" : "0",
-    state.jobStarting ? "1" : "0",
-    state.cancelRequested ? "1" : "0",
+    state.upload.analyzing ? "1" : "0",
     state.error ? `${state.error.scope}:${state.error.code}` : "",
     state.notice ?? "",
   ].join("|");
@@ -118,12 +94,6 @@ function renderAlerts(state) {
 
   if (state.error) {
     const error = state.error;
-    const retryable =
-      error.scope === "upload" ||
-      error.scope === "estimate" ||
-      error.scope === "voices" ||
-      (error.scope === "job" && (Boolean(state.job) || error.retryable));
-
     items.push(
       el(
         "div",
@@ -149,7 +119,7 @@ function renderAlerts(state) {
           el(
             "div",
             { class: "alert__actions" },
-            retryable
+            error.retryable
               ? el(
                   "button",
                   {
@@ -158,9 +128,7 @@ function renderAlerts(state) {
                     "data-action": "retry-error",
                   },
                   icon("refresh"),
-                  error.scope === "job" && state.job
-                    ? "Resume polling"
-                    : "Try again",
+                  "Try again",
                 )
               : null,
             el(
@@ -212,9 +180,8 @@ function renderAlerts(state) {
  * @returns {string}
  */
 function errorMessage(error) {
-  if (error.code === "upload_limit_reached") {
-    const limit = error.details?.limit;
-    return `You have reached the daily upload limit${limit ? ` of ${limit}` : ""}. The counter resets at UTC midnight.`;
+  if (error.code === "rate_limited" && error.details?.retry_after) {
+    return `${error.message} Try again in ${error.details.retry_after}s.`;
   }
   return error.message;
 }
@@ -233,134 +200,39 @@ function errorTitle(error) {
       return "Too many pages";
     case "no_text_layer":
       return "This PDF has no text layer";
+    case "encrypted_pdf":
+      return "This PDF is password-protected";
     case "extraction_failed":
       return "Could not read the PDF";
-    case "upload_limit_reached":
-      return "Daily upload limit reached";
-    case "too_many_pending_jobs":
-      return "Too many pending jobs";
-    case "unknown_voice":
-      return "That voice is unavailable";
-    case "job_finished":
-      return "The job already finished";
-    case "format_not_available":
-      return "That format was not rendered";
-    case "document_expired":
-    case "artifact_expired":
-      return "This document expired";
+    case "extraction_timeout":
+      return "The extraction took too long";
+    case "turnstile_failed":
+    case "turnstile_missing":
+      return "Verification failed";
+    case "rate_limited":
+      return "Too many requests";
     case "network_error":
       return "The service is unreachable";
     case "timeout":
       return "The service is taking too long";
-    case "no_formats":
-      return "Choose an output format";
     case "history_unavailable":
       return "Local history is unavailable";
     default:
       return error.scope === "upload"
-        ? "Could not analyze the PDF"
-        : error.scope === "estimate"
-          ? "Could not estimate this paper"
-          : "Something went wrong";
+        ? "Could not extract the PDF"
+        : "Something went wrong";
   }
 }
 
 /**
- * @returns {HTMLElement}
- */
-function renderBootScreen() {
-  return el(
-    "section",
-    { class: "card boot-screen", "aria-busy": "true" },
-    el("span", { class: "spinner", "aria-hidden": "true" }),
-    el("p", {}, "Loading the converter…"),
-  );
-}
-
-/**
  * @param {any} state
  * @returns {HTMLElement}
- */
-function renderBootError(state) {
-  const error = state.bootError;
-  return el(
-    "section",
-    { class: "card" },
-    el("p", { class: "eyebrow" }, "Service"),
-    el(
-      "h1",
-      { class: "card-title", tabindex: "-1", "data-view-heading": "true" },
-      "The conversion service is unavailable",
-    ),
-    el(
-      "p",
-      { class: "card-lede" },
-      error?.message ||
-        "The page could not load the API capabilities. Check that the API is running on the same origin.",
-    ),
-    el(
-      "div",
-      { class: "alert alert--error", role: "alert" },
-      icon("alert"),
-      el(
-        "div",
-        { class: "alert__body" },
-        el("p", { class: "alert__title" }, errorTitle(error ?? { code: "network_error" })),
-        el(
-          "p",
-          { class: "small" },
-          "Run the API and the worker, then try again. The static page does not need a reload.",
-        ),
-      ),
-    ),
-    el(
-      "div",
-      { class: "form-actions" },
-      el(
-        "p",
-        { class: "form-note" },
-        "The API should be reachable at /v1/capabilities on this origin.",
-      ),
-      el(
-        "button",
-        {
-          class: "button button--primary",
-          type: "button",
-          "data-action": "retry-boot",
-        },
-        icon("refresh"),
-        "Try again",
-      ),
-    ),
-  );
-}
-
-/**
- * @param {any} state
- * @returns {HTMLElement | null}
  */
 function renderMainView(state) {
-  switch (viewOf(state)) {
-    case "boot":
-      return renderBootScreen();
-    case "boot-error":
-      return renderBootError(state);
-    case "upload":
-      return renderUpload(state);
-    case "paper":
-      return el(
-        "div",
-        { class: "main-stack" },
-        renderPaper(state),
-        renderOptions(state),
-      );
-    case "job":
-      return renderJob(state);
-    case "result":
-      return renderResult(state);
-    default:
-      return null;
+  if (viewOf(state) === "review") {
+    return el("div", { class: "main-stack" }, renderPaper(state));
   }
+  return renderUpload(state);
 }
 
 /**
@@ -373,15 +245,16 @@ function renderMain(state) {
 
   if (key !== lastMainKey) {
     lastMainKey = key;
-    const alert =
-      view === "boot" || view === "boot-error" ? null : renderAlerts(state);
+    const alert = renderAlerts(state);
     const viewNode = renderMainView(state);
     mainRoot.replaceChildren(...[alert, viewNode].filter(Boolean));
+    if (view === "upload") {
+      const box = mainRoot.querySelector("[data-turnstile-box]");
+      if (box instanceof HTMLElement) void renderTurnstile(box);
+    }
   }
 
-  syncDynamic(state);
-
-  if (lastView && lastView !== "boot" && lastView !== view) {
+  if (lastView && lastView !== view) {
     focusSoon(
       /** @type {HTMLElement | null} */ (
         mainRoot.querySelector("[data-view-heading]")
@@ -392,35 +265,6 @@ function renderMain(state) {
   }
 
   lastView = view;
-}
-
-/**
- * @param {any} state
- */
-function syncDynamic(state) {
-  const progress = /** @type {HTMLProgressElement | null} */ (
-    mainRoot.querySelector("[data-upload-progress]")
-  );
-  if (progress) progress.value = Number(state.upload.progress ?? 0);
-
-  const uploadStatus = mainRoot.querySelector("[data-upload-status]");
-  if (uploadStatus) {
-    uploadStatus.textContent = state.upload.analyzing
-      ? "Upload complete. Extracting text and sections…"
-      : `Uploading… ${Math.round(state.upload.progress * 100)}%`;
-  }
-
-  const estimateSummary = mainRoot.querySelector("[data-estimate-summary]");
-  if (estimateSummary) {
-    estimateSummary.replaceWith(renderEstimateSummary(state));
-  }
-
-  const convertSlot = mainRoot.querySelector("[data-convert-slot]");
-  if (convertSlot) {
-    convertSlot.replaceChildren(renderConvertButton(state));
-  }
-
-  if (state.job) applyJobProgress(mainRoot, state);
 }
 
 /**
@@ -445,12 +289,7 @@ function renderAsideContent(state) {
         el(
           "li",
           {},
-          el("span", {}, el("strong", {}, "Review and convert."), "The estimate shows the expected duration before you start."),
-        ),
-        el(
-          "li",
-          {},
-          el("span", {}, el("strong", {}, "Listen or download."), "M4B files carry one chapter per detected section."),
+          el("span", {}, el("strong", {}, "Listen."), "Voice synthesis runs in your browser and lands in the next update."),
         ),
       ),
     ),
@@ -461,7 +300,7 @@ function renderAsideContent(state) {
  * @param {any} state
  */
 function syncHeader(state) {
-  const key = [state.boot, state.history.length].join("|");
+  const key = [state.history.length].join("|");
   if (key === lastHeaderKey) return;
   lastHeaderKey = key;
   headerRoot.replaceChildren(renderHeader(state));
@@ -471,18 +310,9 @@ function syncHeader(state) {
  * @param {any} state
  */
 function syncAside(state) {
-  if (state.boot !== "ready") {
-    if (lastAsideKey !== "empty") {
-      lastAsideKey = "empty";
-      asideRoot.replaceChildren();
-    }
-    return;
-  }
-
   const key = [
-    state.capabilities?.retention_days,
     state.history
-      .map((record) => `${record.documentId}:${record.updatedAt}:${record.job?.status ?? ""}`)
+      .map((record) => `${record.documentId}:${record.updatedAt}`)
       .join(","),
     state.historyAvailable,
   ].join("|");
@@ -499,7 +329,7 @@ function syncHistoryContent(state) {
   const key = [
     state.historyAvailable,
     state.history
-      .map((record) => `${record.documentId}:${record.updatedAt}:${record.job?.status ?? ""}`)
+      .map((record) => `${record.documentId}:${record.updatedAt}`)
       .join(","),
   ].join("|");
   if (key === lastHistoryKey) return;
@@ -518,27 +348,12 @@ function syncDialogs(state) {
   }
 }
 
-/**
- * @param {any} state
- */
-function syncFooter(state) {
-  const retention = state.capabilities?.retention_days;
-  if (!retention) return;
-  for (const node of qsa("[data-retention]")) {
-    node.textContent = `${retention} days`;
-  }
-}
-
-/**
- * @param {any} state
- */
 function render(state) {
   syncHeader(state);
   renderMain(state);
   syncAside(state);
   syncHistoryContent(state);
   syncDialogs(state);
-  syncFooter(state);
 }
 
 store.subscribe(render);
@@ -620,68 +435,14 @@ async function handleClick(event) {
       actions.removeFile();
       break;
 
-    case "convert": {
-      const selection = state.estimate?.selection;
-      const confirmed = await askConfirm({
-        title: "Start the conversion?",
-        message: `${selection?.selected_sections ?? "The selected"} sections will be rendered.`,
-        confirmLabel: "Start conversion",
-      });
-      if (confirmed) await actions.convert();
+    case "retry-error": {
+      if (state.error?.scope === "upload") await actions.extract();
+      else actions.dismissError();
       break;
     }
 
-    case "retry-job": {
-      const confirmed = await askConfirm({
-        title: "Start a new conversion?",
-        message:
-          "The failed job produced no complete audiobook. A new job starts from the beginning; the API does not resume a previous job's cache.",
-        confirmLabel: "Try again",
-      });
-      if (confirmed) await actions.retryJob();
-      break;
-    }
-
-    case "cancel": {
-      const confirmed = await askConfirm({
-        title: "Cancel the conversion?",
-        message:
-          "The worker stops at the next section boundary and keeps the audio it already produced. The partial result can still be downloaded.",
-        confirmLabel: "Cancel conversion",
-        danger: true,
-      });
-      if (confirmed) await actions.cancel();
-      break;
-    }
-
-    case "new": {
-      if (state.job && !["succeeded", "failed", "cancelled"].includes(state.job.status)) {
-        const confirmed = await askConfirm({
-          title: "Leave this conversion?",
-          message:
-            "The job continues on the server. You can reopen it from local history in this browser.",
-          confirmLabel: "Start a new PDF",
-        });
-        if (!confirmed) return;
-      }
+    case "new":
       actions.newConversion();
-      break;
-    }
-
-    case "delete-document": {
-      const confirmed = await askConfirm({
-        title: "Delete this document?",
-        message:
-          "The PDF, its jobs, and every derived audio file are removed from the server immediately. A file downloaded and saved in this browser remains.",
-        confirmLabel: "Delete from server",
-        danger: true,
-      });
-      if (confirmed) await actions.deleteCurrent();
-      break;
-    }
-
-    case "download":
-      if (element.dataset.format) await actions.download(element.dataset.format);
       break;
 
     case "download-pdf":
@@ -697,7 +458,7 @@ async function handleClick(event) {
       const confirmed = await askConfirm({
         title: "Remove local history?",
         message:
-          "This removes the local PDF and saved audio for this conversion. The server copy is untouched.",
+          "This removes the local PDF and extracted text for this conversion.",
         confirmLabel: "Remove",
         danger: true,
       });
@@ -709,35 +470,11 @@ async function handleClick(event) {
       const confirmed = await askConfirm({
         title: "Forget this device?",
         message:
-          "All locally stored PDFs and audio are removed, and the current view is cleared. The server copy is untouched until it expires or you delete it.",
+          "All locally stored PDFs and extracted text are removed, and the current view is cleared.",
         confirmLabel: "Forget everything",
         danger: true,
       });
       if (confirmed) await actions.clearHistory();
-      break;
-    }
-
-    case "retry-boot":
-      await actions.boot();
-      break;
-
-    case "refresh-voices":
-      await actions.refreshVoices();
-      break;
-
-    case "resume-job":
-      actions.resumeCurrentJob();
-      break;
-
-    case "retry-error": {
-      const scope = state.error?.scope;
-      if (scope === "upload") await actions.upload();
-      else if (scope === "estimate") await actions.estimate();
-      else if (scope === "voices") await actions.refreshVoices();
-      else if (scope === "job") {
-        if (state.job) actions.resumeCurrentJob();
-        else await actions.retryJob();
-      } else actions.dismissError();
       break;
     }
 
@@ -759,39 +496,12 @@ async function handleClick(event) {
  */
 function handleChange(event) {
   const target = event.target;
-  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) {
-    return;
-  }
+  if (!(target instanceof HTMLInputElement)) return;
 
   if (target.matches("[data-file-input]")) {
-    if (!(target instanceof HTMLInputElement)) return;
     const file = target.files?.[0] ?? null;
     target.value = "";
     void actions.chooseFile(file);
-    return;
-  }
-
-  if (target.matches('[data-option="voice"]')) {
-    actions.setOption("voice", target.value);
-    return;
-  }
-
-  if (target.matches("[data-format]")) {
-    if (!(target instanceof HTMLInputElement)) return;
-    actions.toggleFormat(target.value, target.checked);
-    return;
-  }
-
-  if (target.matches("[data-analysis]")) {
-    const key = target.dataset.analysis;
-    if (!key) return;
-    const value =
-      target instanceof HTMLInputElement && target.type === "checkbox"
-        ? target.checked
-        : key === "section_level"
-          ? Number(target.value)
-          : target.value;
-    actions.setAnalysis(key, value);
   }
 }
 
@@ -804,7 +514,7 @@ document.addEventListener("submit", (event) => {
   const target = event.target;
   if (target instanceof HTMLFormElement && target.id === "upload-form") {
     event.preventDefault();
-    void actions.upload();
+    void actions.extract();
   }
 });
 

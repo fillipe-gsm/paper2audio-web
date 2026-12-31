@@ -1,72 +1,20 @@
 import { el } from "../dom.js";
 import { formatBytes, formatPercent } from "../format.js";
 import { icon } from "../icons.js";
+import { turnstileEnabled } from "../turnstile.js";
 import { stepper } from "./stepper.js";
 
 /**
- * @param {string} name
- * @param {string} label
- * @param {{ value: string, label: string }[]} choices
- * @param {string} value
- * @param {boolean} disabled
- * @returns {HTMLElement}
- */
-function selectField(name, label, choices, value, disabled) {
-  return el(
-    "label",
-    { class: "field" },
-    el("span", {}, label),
-    el(
-      "select",
-      {
-        "data-analysis": name,
-        "data-focus-key": `analysis-${name}`,
-        disabled,
-      },
-      choices.map((choice) =>
-        el(
-          "option",
-          { value: choice.value, selected: choice.value === value },
-          choice.label,
-        ),
-      ),
-    ),
-  );
-}
-
-/**
- * @param {string} name
- * @param {string} label
- * @param {boolean} checked
- * @param {boolean} disabled
- * @returns {HTMLElement}
- */
-function checkField(name, label, checked, disabled) {
-  return el(
-    "label",
-    { class: "check" },
-    el("input", {
-      type: "checkbox",
-      "data-analysis": name,
-      "data-focus-key": `analysis-${name}`,
-      checked,
-      disabled,
-    }),
-    el("span", {}, label),
-  );
-}
-
-/**
+ * Step 1: pick a PDF and extract its structured text. The extraction is one
+ * stateless `POST /extract`; the Turnstile widget (when configured) guards
+ * the request.
+ *
  * @param {any} state
  * @returns {HTMLElement}
  */
 export function renderUpload(state) {
-  const capabilities = state.capabilities;
   const upload = state.upload;
-  const analysis = state.options.analysis;
   const file = upload.file;
-  const maxMb = capabilities?.max_upload_mb ?? 256;
-  const maxPages = capabilities?.max_pages ?? 400;
   const disabled = upload.active;
   const progressPercent = formatPercent(upload.progress);
 
@@ -118,7 +66,7 @@ export function renderUpload(state) {
           { class: "dropzone__hint", id: "upload-limits" },
           upload.active
             ? "Uploading and extracting the text. Keep this tab open."
-            : `or choose a file · up to ${maxMb} MB, ${maxPages} pages`,
+            : "or choose a file · up to 256 MB, 400 pages",
         ),
         el("input", {
           id: "pdf-input",
@@ -189,124 +137,17 @@ export function renderUpload(state) {
             }),
           )
         : null,
-      el(
-        "details",
-        { class: "disclosure", open: false },
-        el(
-          "summary",
-          {},
-          "Extraction settings",
-          el("span", { class: "muted small" }, "Advanced"),
-        ),
-        el(
-          "div",
-          { class: "disclosure__body settings-grid" },
-          selectField(
-            "section_level",
-            "Section level",
-            [
-              { value: "1", label: "Top-level sections" },
-              { value: "2", label: "Sections and subsections" },
-              { value: "3", label: "Deep subsections" },
-            ],
-            String(analysis.section_level),
-            disabled,
-          ),
-          selectField(
-            "citations",
-            "Numeric citations",
-            [
-              { value: "drop", label: "Drop [12], [3, 7]" },
-              { value: "keep", label: "Read them aloud" },
-            ],
-            analysis.citations,
-            disabled,
-          ),
-          selectField(
-            "urls",
-            "URLs",
-            [
-              { value: "drop", label: "Drop them" },
-              { value: "keep", label: "Read them aloud" },
-            ],
-            analysis.urls,
-            disabled,
-          ),
-          selectField(
-            "captions",
-            "Figure and table captions",
-            [
-              { value: "keep", label: "Read captions" },
-              { value: "skip", label: "Skip captions" },
-            ],
-            analysis.captions,
-            disabled,
-          ),
-          selectField(
-            "pdftotext_mode",
-            "PDF text mode",
-            [
-              { value: "bbox", label: "bbox layout (recommended)" },
-              { value: "layout", label: "layout fallback" },
-              { value: "raw", label: "raw text" },
-              { value: "default", label: "pdftotext default" },
-            ],
-            analysis.pdftotext_mode,
-            disabled,
-          ),
-          el(
-            "div",
-            { class: "field" },
-            el("span", {}, "Content"),
-            el(
-              "div",
-              { class: "settings-grid" },
-              checkField(
-                "include_front_matter",
-                "Include title and abstract",
-                analysis.include_front_matter,
-                disabled,
-              ),
-              checkField(
-                "include_references",
-                "Include references",
-                analysis.include_references,
-                disabled,
-              ),
-              checkField(
-                "include_acknowledgments",
-                "Include acknowledgments",
-                analysis.include_acknowledgments,
-                disabled,
-              ),
-              checkField(
-                "read_headings",
-                "Read section headings",
-                analysis.read_headings,
-                disabled,
-              ),
-              checkField(
-                "skip_symbol_lines",
-                "Skip equation fragments",
-                analysis.skip_symbol_lines,
-                disabled,
-              ),
-              checkField(
-                "annotate_scripts",
-                "Annotate sub/superscripts",
-                analysis.annotate_scripts,
-                disabled,
-              ),
-            ),
-          ),
-          el(
+      el("div", {
+        class: "turnstile-box",
+        "data-turnstile-box": "true",
+      }),
+      turnstileEnabled()
+        ? null
+        : el(
             "p",
             { class: "form-note" },
-            el("strong", {}, "Note:"),
-            " These options are applied during text extraction. Changing them later requires a new upload.",
+            "Human verification is not configured in this environment.",
           ),
-        ),
-      ),
       el(
         "div",
         { class: "form-actions" },
@@ -325,7 +166,7 @@ export function renderUpload(state) {
           upload.active
             ? el("span", { class: "spinner", "aria-hidden": "true" })
             : icon("sparkles"),
-          upload.active ? "Working…" : "Analyze PDF",
+          upload.active ? "Working…" : "Extract text",
         ),
       ),
     ),

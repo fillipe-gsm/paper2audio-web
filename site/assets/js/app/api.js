@@ -1,13 +1,32 @@
 import { config } from "./config.js";
 
 /**
- * @typedef {import("./api-schema.js").components["schemas"]["Capabilities"]} Capabilities
- * @typedef {import("./api-schema.js").components["schemas"]["VoicesResponse"]} VoicesResponse
- * @typedef {import("./api-schema.js").components["schemas"]["DocumentResponse"]} DocumentResponse
- * @typedef {import("./api-schema.js").components["schemas"]["EstimateResponse"]} EstimateResponse
- * @typedef {import("./api-schema.js").components["schemas"]["JobResponse"]} JobResponse
- * @typedef {{ documentId: string, voice: string, formats: string[], idempotencyKey: string }} CreateJobInput
- * @typedef {{ blob: Blob, filename: string, contentType: string }} AudioFile
+ * The extraction service contract (see paper2audio-extraction).
+ *
+ * @typedef {Object} ExtractedSection
+ * @property {string} id
+ * @property {string} kind
+ * @property {string} label
+ * @property {string} title
+ * @property {number} level
+ * @property {number} start_page
+ * @property {number} end_page
+ * @property {string} text
+ * @property {string[]} chunk_texts
+ * @property {number} chars
+ * @property {number} estimated_minutes
+ *
+ * @typedef {Object} ExtractionDocument
+ * @property {number} analysis_version
+ * @property {string} title
+ * @property {string} authors
+ * @property {string} abstract
+ * @property {string} keywords
+ * @property {string} slug
+ * @property {Record<string, string>} metadata
+ * @property {{ ocr_used: boolean, fallback_title: boolean, warnings: string[] }} report
+ * @property {number} estimated_minutes
+ * @property {ExtractedSection[]} sections
  */
 
 export class ApiError extends Error {
@@ -36,32 +55,6 @@ export function apiUrl(path) {
 }
 
 /**
- * @param {Response} response
- * @returns {Promise<any>}
- */
-async function parseJsonBody(response) {
-  if (response.status === 204) return null;
-  const type = response.headers.get("content-type") ?? "";
-  if (!type.includes("application/json")) return null;
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * @param {Response} response
- * @returns {number | null}
- */
-function retryAfterSeconds(response) {
-  const raw = response.headers.get("retry-after");
-  if (!raw) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : null;
-}
-
-/**
  * @param {any} payload
  * @param {number} status
  * @param {Response | XMLHttpRequest} response
@@ -71,17 +64,19 @@ function errorFromPayload(payload, status, response) {
   const envelope = payload?.error ?? {};
   const isXhr =
     typeof XMLHttpRequest !== "undefined" && response instanceof XMLHttpRequest;
-  const retryAfter = isXhr
-    ? numberOrNull(
-        /** @type {XMLHttpRequest} */ (response).getResponseHeader("retry-after"),
-      )
-    : retryAfterSeconds(/** @type {Response} */ (response));
+  const rawRetryAfter = isXhr
+    ? /** @type {XMLHttpRequest} */ (response).getResponseHeader("retry-after")
+    : /** @type {Response} */ (response).headers?.get("retry-after");
+  const retryAfter =
+    rawRetryAfter && Number.isFinite(Number(rawRetryAfter))
+      ? Number(rawRetryAfter)
+      : null;
 
   const fallback =
     status === 413
       ? "The upload is larger than the service accepts."
       : status === 502 || status === 503 || status === 504
-        ? "The conversion service is temporarily unavailable."
+        ? "The extraction service is temporarily unavailable."
         : `The service returned ${status}.`;
 
   return new ApiError(envelope.message || fallback, {
@@ -94,16 +89,30 @@ function errorFromPayload(payload, status, response) {
 }
 
 /**
- * @param {string | null} raw
- * @returns {number | null}
+ * @param {Response | XMLHttpRequest} response
+ * @returns {Promise<any>}
  */
-function numberOrNull(raw) {
-  if (!raw) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : null;
+async function parseJsonBody(response) {
+  if (response instanceof XMLHttpRequest) {
+    try {
+      return response.responseText ? JSON.parse(response.responseText) : null;
+    } catch {
+      return null;
+    }
+  }
+  const type = response.headers?.get("content-type") ?? "";
+  if (!type.includes("application/json")) return null;
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 /**
+ * Generic JSON request helper. Only the feedback page still uses it; the
+ * feedback endpoint itself needs wiring to the v2 service in its own pass.
+ *
  * @param {string} path
  * @param {{ method?: string, body?: any, headers?: Record<string, string>, signal?: AbortSignal, timeoutMs?: number }} [options]
  * @returns {Promise<any>}
@@ -136,7 +145,6 @@ export async function request(path, options = {}) {
   /** @type {RequestInit} */
   const init = {
     method,
-    credentials: "same-origin",
     cache: "no-store",
     headers: { Accept: "application/json", ...headers },
     signal: controller.signal,
@@ -155,13 +163,13 @@ export async function request(path, options = {}) {
   } catch (error) {
     if (signal?.aborted) throw error;
     if (timedOut) {
-      throw new ApiError("The conversion service took too long to respond.", {
+      throw new ApiError("The extraction service took too long to respond.", {
         code: "timeout",
         retryable: true,
       });
     }
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Could not reach the conversion service.", {
+    throw new ApiError("Could not reach the extraction service.", {
       code: "network_error",
       retryable: true,
     });
@@ -178,23 +186,25 @@ export async function request(path, options = {}) {
 }
 
 /**
- * Upload a PDF with progress. XHR is still the portable way to get upload
- * progress; fetch does not expose it in most browsers.
+ * Upload a PDF for extraction with upload progress. XHR is still the
+ * portable way to get upload progress; fetch does not expose it in most
+ * browsers.
  *
  * @param {File} file
- * @param {Record<string, any> | null} analysis
- * @param {{ onProgress?: (fraction: number) => void, signal?: AbortSignal }} [options]
- * @returns {Promise<DocumentResponse>}
+ * @param {{ turnstileToken?: string | null, onProgress?: (fraction: number) => void, signal?: AbortSignal }} [options]
+ * @returns {Promise<ExtractionDocument>}
  */
-export function uploadDocument(file, analysis, options = {}) {
-  const { onProgress, signal } = options;
+export function extractDocument(file, options = {}) {
+  const { turnstileToken, onProgress, signal } = options;
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", apiUrl("/v1/documents"));
+    xhr.open("POST", apiUrl("/extract"));
     xhr.responseType = "text";
-    xhr.withCredentials = true;
     xhr.setRequestHeader("Accept", "application/json");
+    if (turnstileToken) {
+      xhr.setRequestHeader("X-Turnstile-Token", turnstileToken);
+    }
 
     const abort = () => xhr.abort();
     signal?.addEventListener("abort", abort, { once: true });
@@ -214,7 +224,7 @@ export function uploadDocument(file, analysis, options = {}) {
       }
 
       if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(/** @type {DocumentResponse} */ (payload));
+        resolve(/** @type {ExtractionDocument} */ (payload));
         return;
       }
       reject(errorFromPayload(payload, xhr.status, xhr));
@@ -223,7 +233,7 @@ export function uploadDocument(file, analysis, options = {}) {
     xhr.addEventListener("error", () => {
       signal?.removeEventListener("abort", abort);
       reject(
-        new ApiError("Could not reach the conversion service.", {
+        new ApiError("Could not reach the extraction service.", {
           code: "network_error",
           retryable: true,
         }),
@@ -237,142 +247,6 @@ export function uploadDocument(file, analysis, options = {}) {
 
     const form = new FormData();
     form.append("file", file, file.name);
-    if (analysis) form.append("analysis", JSON.stringify(analysis));
     xhr.send(form);
   });
 }
-
-/**
- * @param {string} jobId
- * @param {string} format
- * @returns {string}
- */
-export function audioUrl(jobId, format) {
-  return apiUrl(
-    `/v1/jobs/${encodeURIComponent(jobId)}/audio?format=${encodeURIComponent(format)}`,
-  );
-}
-
-/**
- * @param {string | null} header
- * @returns {string | null}
- */
-function filenameFromDisposition(header) {
-  if (!header) return null;
-  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (utf8?.[1]) {
-    try {
-      return decodeURIComponent(utf8[1].trim());
-    } catch {
-      return utf8[1].trim();
-    }
-  }
-  const quoted = /filename="([^"]+)"/i.exec(header);
-  if (quoted?.[1]) return quoted[1].trim();
-  const plain = /filename=([^;]+)/i.exec(header);
-  return plain?.[1]?.trim() ?? null;
-}
-
-/**
- * @param {string} jobId
- * @param {string} format
- * @returns {Promise<AudioFile>}
- */
-export async function fetchAudio(jobId, format) {
-  let response;
-  try {
-    response = await fetch(audioUrl(jobId, format), {
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-  } catch {
-    throw new ApiError("Could not download the audio.", {
-      code: "network_error",
-      retryable: true,
-    });
-  }
-
-  if (!response.ok) {
-    const payload = await parseJsonBody(response);
-    throw errorFromPayload(payload, response.status, response);
-  }
-
-  const blob = await response.blob();
-  return {
-    blob,
-    filename: filenameFromDisposition(
-      response.headers.get("content-disposition"),
-    ) ?? `audiobook.${format}`,
-    contentType: response.headers.get("content-type") ?? "",
-  };
-}
-
-export const api = {
-  /** @returns {Promise<Capabilities>} */
-  capabilities: () => request("/v1/capabilities"),
-
-  /** @returns {Promise<VoicesResponse>} */
-  voices: () => request("/v1/voices"),
-
-  /**
-   * @param {string} documentId
-   * @returns {Promise<DocumentResponse>}
-   */
-  document: (documentId) =>
-    request(`/v1/documents/${encodeURIComponent(documentId)}`),
-
-  /**
-   * @param {string} documentId
-   * @param {{ voice: string, signal?: AbortSignal }} input
-   * @returns {Promise<EstimateResponse>}
-   */
-  estimate: (documentId, { voice, signal }) =>
-    request(`/v1/documents/${encodeURIComponent(documentId)}/estimate`, {
-      method: "POST",
-      body: { voice },
-      signal,
-    }),
-
-  /**
-   * @param {CreateJobInput} input
-   * @returns {Promise<JobResponse>}
-   */
-  createJob: ({ documentId, voice, formats, idempotencyKey }) =>
-    request("/v1/jobs", {
-      method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: {
-        document_id: documentId,
-        voice,
-        formats,
-      },
-    }),
-
-  /**
-   * @param {string} jobId
-   * @returns {Promise<JobResponse>}
-   */
-  job: (jobId) => request(`/v1/jobs/${encodeURIComponent(jobId)}`),
-
-  /**
-   * @param {string} jobId
-   * @returns {Promise<JobResponse>}
-   */
-  cancelJob: (jobId) =>
-    request(`/v1/jobs/${encodeURIComponent(jobId)}/cancel`, {
-      method: "POST",
-    }),
-
-  /**
-   * @param {string} documentId
-   * @returns {Promise<null>}
-   */
-  deleteDocument: (documentId) =>
-    request(`/v1/documents/${encodeURIComponent(documentId)}`, {
-      method: "DELETE",
-    }),
-
-  fetchAudio,
-  audioUrl,
-  uploadDocument,
-};

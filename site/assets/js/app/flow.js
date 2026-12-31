@@ -1,8 +1,14 @@
 import { track } from "../analytics.js";
-import { api, ApiError } from "./api.js";
+import { ApiError, extractDocument } from "./api.js";
 import { config } from "./config.js";
-import { isTerminal, pollJob } from "./poll.js";
+import {
+  getTurnstileToken,
+  resetTurnstile,
+  turnstileEnabled,
+} from "./turnstile.js";
 import * as storage from "./storage.js";
+
+const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
 
 /**
  * @typedef {Object} UiError
@@ -11,7 +17,7 @@ import * as storage from "./storage.js";
  * @property {boolean} retryable
  * @property {any} details
  * @property {number} status
- * @property {"boot"|"upload"|"estimate"|"job"|"download"|"delete"|"history"|"voices"} scope
+ * @property {"upload"|"download"|"history"} scope
  *
  * @typedef {Object} UploadState
  * @property {File | null} file
@@ -19,130 +25,38 @@ import * as storage from "./storage.js";
  * @property {number} progress
  * @property {boolean} analyzing
  *
- * @typedef {Object} OptionsState
- * @property {string} voice
- * @property {string[]} formats
- * @property {Record<string, any>} analysis
- *
  * @typedef {Object} UiState
- * @property {"loading"|"ready"|"error"} boot
- * @property {UiError | null} bootError
- * @property {any | null} capabilities
- * @property {any[]} voices
  * @property {any | null} document
- * @property {any | null} estimate
- * @property {string | null} estimateFor
- * @property {any | null} job
+ * @property {string | null} documentId
  * @property {UploadState} upload
- * @property {boolean} estimateBusy
- * @property {boolean} jobStarting
- * @property {boolean} cancelRequested
  * @property {UiError | null} error
  * @property {string | null} notice
- * @property {OptionsState} options
  * @property {any[]} history
  * @property {boolean} historyAvailable
  * @property {boolean} historyOpen
- * @property {Record<string, boolean>} savedAudio
  */
-
-export const DEFAULT_ANALYSIS = Object.freeze({
-  section_level: 1,
-  include_front_matter: true,
-  include_references: false,
-  include_acknowledgments: true,
-  read_headings: true,
-  citations: "drop",
-  urls: "drop",
-  captions: "keep",
-  skip_symbol_lines: true,
-  annotate_scripts: true,
-  pdftotext_mode: "bbox",
-});
 
 /** @returns {UiState} */
 export function initialState() {
   return {
-    boot: "loading",
-    bootError: null,
-    capabilities: null,
-    voices: [],
     document: null,
-    estimate: null,
-    estimateFor: null,
-    job: null,
+    documentId: null,
     upload: { file: null, active: false, progress: 0, analyzing: false },
-    estimateBusy: false,
-    jobStarting: false,
-    cancelRequested: false,
     error: null,
     notice: null,
-    options: {
-      voice: "",
-      formats: ["m4b"],
-      analysis: { ...DEFAULT_ANALYSIS },
-    },
     history: [],
     historyAvailable: true,
     historyOpen: false,
-    savedAudio: {},
   };
 }
 
 /**
  * @param {UiState} state
- * @returns {"boot"|"boot-error"|"upload"|"paper"|"job"|"result"}
+ * @returns {"upload"|"review"}
  */
 export function viewOf(state) {
-  if (state.boot === "loading") return "boot";
-  if (state.boot === "error") return "boot-error";
-  if (state.job) return isTerminal(state.job.status) ? "result" : "job";
-  if (state.document) return "paper";
+  if (state.document) return "review";
   return "upload";
-}
-
-/**
- * @param {any} capabilities
- * @param {any[]} voices
- * @returns {OptionsState}
- */
-export function defaultOptions(capabilities, voices = []) {
-  const availableVoices = voices.map((voice) => voice.id).filter(Boolean);
-  const languageVoices = (capabilities?.languages ?? []).flatMap(
-    (language) => language.voices ?? [],
-  );
-  const preferred = capabilities?.defaults?.voice ?? "";
-  const voice =
-    (preferred &&
-      (availableVoices.length === 0 || availableVoices.includes(preferred)) &&
-      preferred) ||
-    availableVoices[0] ||
-    (capabilities?.languages ?? []).find((language) => language.default_voice)
-      ?.default_voice ||
-    languageVoices[0] ||
-    preferred ||
-    "";
-
-  return {
-    voice,
-    formats:
-      Array.isArray(capabilities?.defaults?.formats) &&
-      capabilities.defaults.formats.length > 0
-        ? [...capabilities.defaults.formats]
-        : ["m4b"],
-    analysis: { ...DEFAULT_ANALYSIS },
-  };
-}
-
-/**
- * The estimate only depends on the voice; the whole paper is always
- * rendered, so there is no budget to key on.
- *
- * @param {UiState} state
- * @returns {string}
- */
-function estimateKey(state) {
-  return state.options.voice;
 }
 
 /**
@@ -174,45 +88,6 @@ function toUiError(error, scope, fallback) {
 }
 
 /**
- * @param {Blob} blob
- * @param {string} filename
- */
-function triggerDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = "noopener";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-/**
- * @param {string} format
- * @returns {string}
- */
-function extensionFor(format) {
-  return String(format || "m4b").toLowerCase();
-}
-
-/**
- * @param {string} format
- * @returns {string}
- */
-function contentTypeFor(format) {
-  switch (String(format).toLowerCase()) {
-    case "mp3":
-      return "audio/mpeg";
-    case "ogg":
-      return "audio/ogg";
-    default:
-      return "audio/mp4";
-  }
-}
-
-/**
  * @param {{
  *   get: () => UiState,
  *   set: (patch: Partial<UiState> | ((state: UiState) => UiState)) => UiState
@@ -223,29 +98,13 @@ export function createActions(store, options = {}) {
   const { announce = () => {} } = options;
 
   /** @type {AbortController | null} */
-  let uploadController = null;
-  /** @type {AbortController | null} */
-  let estimateController = null;
-  /** @type {AbortController | null} */
-  let pollController = null;
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let estimateTimer = null;
-  /** @type {string | null} */
-  let idempotencyKey = null;
+  let extractController = null;
 
   const set = (patch) => store.set(patch);
 
   function abortAll() {
-    uploadController?.abort();
-    uploadController = null;
-    estimateController?.abort();
-    estimateController = null;
-    pollController?.abort();
-    pollController = null;
-    if (estimateTimer) {
-      clearTimeout(estimateTimer);
-      estimateTimer = null;
-    }
+    extractController?.abort();
+    extractController = null;
   }
 
   async function refreshHistory() {
@@ -262,175 +121,41 @@ export function createActions(store, options = {}) {
 
   /**
    * @param {File | null} file
-   * @returns {Promise<boolean>}
+   * @param {any} document
+   * @returns {Promise<string | null>} the record id, or null on failure
    */
-  async function saveUploadedDocument(file) {
-    const state = store.get();
-    const document = state.document;
-    if (!document) return false;
-
+  async function saveExtractedDocument(file, document) {
+    const documentId = `${document.slug || "paper"}-${storage.newRecordId()}`;
     try {
       const pdf = file ? await file.arrayBuffer() : null;
       await storage.putConversion({
-        documentId: document.document_id,
+        documentId,
         title: document.title || "Untitled paper",
         authors: document.authors || "",
-        createdAt: document.created_at,
-        expiresAt: document.expires_at,
+        createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         pdf,
         pdfName: file?.name ?? null,
         pdfType: file?.type || "application/pdf",
         pdfSize: file?.size ?? null,
         document,
-        estimate: null,
-        analysis: { ...state.options.analysis },
-        voice: state.options.voice,
-        formats: [...state.options.formats],
-        jobId: null,
-        job: null,
-        audio: {},
-        audioMeta: {},
       });
       await refreshHistory();
-      return true;
+      return documentId;
     } catch {
       set({
         notice:
-          "The PDF was converted, but this browser could not save it to local history.",
+          "The text was extracted, but this browser could not save it to local history.",
       });
-      return false;
+      return null;
     }
-  }
-
-  /**
-   * @param {Partial<storage.ConversionRecord>} patch
-   * @returns {Promise<boolean>}
-   */
-  async function patchRecord(patch) {
-    const document = store.get().document;
-    if (!document) return false;
-    try {
-      await storage.patchConversion(document.document_id, patch);
-      await refreshHistory();
-      return true;
-    } catch {
-      // History is a convenience; do not block the conversion on it.
-      return false;
-    }
-  }
-
-  /**
-   * @param {string} jobId
-   */
-  function startPolling(jobId) {
-    pollController?.abort();
-    pollController = new AbortController();
-    const controller = pollController;
-    let lastStatus = "";
-
-    pollJob(jobId, {
-      getJob: api.job,
-      signal: controller.signal,
-      onUpdate: (job) => {
-        const current = store.get();
-        const previous = current.job;
-        set({
-          job,
-          cancelRequested: Boolean(job.cancel_requested),
-          notice: previous?.status !== job.status ? null : current.notice,
-          error:
-            current.error?.scope === "job" && current.error.code !== "network_error"
-              ? null
-              : current.error,
-        });
-
-        if (
-          !previous ||
-          previous.status !== job.status ||
-          previous.sections_done !== job.sections_done
-        ) {
-          void patchRecord({ job, jobId: job.job_id });
-        }
-
-        if (isTerminal(job.status) && previous?.status !== job.status) {
-          if (job.status === "succeeded") {
-            track("conversion-complete");
-            announce("Audiobook ready.");
-          } else if (job.status === "cancelled") {
-            announce("Conversion cancelled.");
-          } else {
-            announce("The conversion failed.");
-          }
-        }
-      },
-    })
-      .then((job) => {
-        set({ job, cancelRequested: Boolean(job.cancel_requested) });
-        void patchRecord({ job, jobId: job.job_id });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        const uiError = toUiError(error, "job", "Could not follow the job.");
-        if (!uiError) return;
-
-        if (uiError.status === 410 || uiError.status === 404) {
-          const documentId = store.get().document?.document_id;
-          if (uiError.status === 410) {
-            set({
-              job: null,
-              document: null,
-              estimate: null,
-              error: uiError,
-            });
-          } else {
-            set({ job: null, error: uiError });
-          }
-          if (documentId) {
-            void storage.deleteConversion(documentId).catch(() => {});
-            void refreshHistory();
-          }
-        } else {
-          set({ error: uiError });
-        }
-      });
   }
 
   /** @type {Record<string, any>} */
   const actions = {
     async boot() {
-      abortAll();
-      set({ boot: "loading", bootError: null, error: null, notice: null });
-
-      try {
-        const capabilities = await api.capabilities();
-        const [voiceResult] = await Promise.allSettled([api.voices()]);
-
-        const voices =
-          voiceResult.status === "fulfilled"
-            ? (voiceResult.value.voices ?? [])
-            : [];
-        const voicesFailed = voiceResult.status !== "fulfilled";
-
-        set({
-          boot: "ready",
-          bootError: null,
-          capabilities,
-          voices,
-          options: defaultOptions(capabilities, voices),
-          notice: voicesFailed
-            ? "The voice catalog is unavailable right now."
-            : null,
-        });
-        await refreshHistory();
-      } catch (error) {
-        const uiError = toUiError(
-          error,
-          "boot",
-          "Could not load the conversion service.",
-        );
-        set({ boot: "error", bootError: uiError, error: uiError });
-      }
+      // v2 has no capabilities/voices round trip; only local history loads.
+      await refreshHistory();
     },
 
     /**
@@ -441,12 +166,11 @@ export function createActions(store, options = {}) {
       const state = store.get();
       if (state.upload.active) return;
 
-      const maxBytes = Number(state.capabilities?.max_upload_mb ?? 256) * 1024 * 1024;
-      if (file.size > maxBytes) {
+      if (file.size > MAX_UPLOAD_BYTES) {
         set({
           error: {
             code: "payload_too_large",
-            message: `This file is ${Math.ceil(file.size / 1024 / 1024)} MB; the limit is ${state.capabilities?.max_upload_mb ?? 256} MB.`,
+            message: `This file is ${Math.ceil(file.size / 1024 / 1024)} MB; the limit is ${Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)} MB.`,
             retryable: false,
             details: null,
             status: 0,
@@ -480,7 +204,6 @@ export function createActions(store, options = {}) {
         return;
       }
 
-      idempotencyKey = null;
       set({
         upload: {
           file,
@@ -503,226 +226,101 @@ export function createActions(store, options = {}) {
       });
     },
 
-    /**
-     * @param {"voice" | "formats"} key
-     * @param {any} value
-     */
-    setOption(key, value) {
+    async extract() {
       const state = store.get();
-      const nextOptions = { ...state.options, [key]: value };
-      idempotencyKey = null;
-      set({ options: nextOptions, estimateFor: null });
+      const file = state.upload.file;
+      if (!file || state.upload.active) return;
 
-      if (key === "voice") {
-        actions.scheduleEstimate();
-      }
-    },
-
-    /**
-     * @param {string} format
-     * @param {boolean} checked
-     */
-    toggleFormat(format, checked) {
-      const state = store.get();
-      const formats = checked
-        ? [...new Set([...state.options.formats, format])]
-        : state.options.formats.filter((item) => item !== format);
-      idempotencyKey = null;
-      set({
-        options: { ...state.options, formats },
-        error: formats.length === 0
-          ? {
-              code: "no_formats",
-              message: "Choose at least one output format.",
-              retryable: false,
-              details: null,
-              status: 0,
-              scope: "estimate",
-            }
-          : state.error?.code === "no_formats"
-            ? null
-            : state.error,
-      });
-    },
-
-    /**
-     * @param {string} key
-     * @param {any} value
-     */
-    setAnalysis(key, value) {
-      const state = store.get();
-      set({
-        options: {
-          ...state.options,
-          analysis: { ...state.options.analysis, [key]: value },
-        },
-      });
-    },
-
-    scheduleEstimate() {
-      if (estimateTimer) clearTimeout(estimateTimer);
-      estimateTimer = setTimeout(() => {
-        estimateTimer = null;
-        void actions.estimate();
-      }, 300);
-    },
-
-    async estimate() {
-      const state = store.get();
-      if (!state.document || state.job) return;
-
-      if (!state.options.voice) {
+      if (turnstileEnabled() && !getTurnstileToken()) {
         set({
-          estimate: null,
-          estimateFor: null,
-          notice: "Choose a voice to see an estimate.",
+          error: {
+            code: "turnstile_missing",
+            message: "Complete the verification check first.",
+            retryable: false,
+            details: null,
+            status: 0,
+            scope: "upload",
+          },
         });
         return;
       }
 
-      estimateController?.abort();
-      const controller = new AbortController();
-      estimateController = controller;
-      const key = estimateKey(state);
+      extractController?.abort();
+      extractController = new AbortController();
+      const controller = extractController;
 
-      set({ estimateBusy: true, error: null });
+      set({
+        upload: { ...state.upload, active: true, progress: 0, analyzing: false },
+        error: null,
+        notice: null,
+      });
+      track("upload-started");
 
       try {
-        const estimate = await api.estimate(state.document.document_id, {
-          voice: state.options.voice,
+        const document = await extractDocument(file, {
+          turnstileToken: getTurnstileToken(),
           signal: controller.signal,
+          onProgress: (fraction) => {
+            const current = store.get();
+            set({
+              upload: {
+                ...current.upload,
+                progress: fraction,
+                analyzing: fraction >= 0.999,
+              },
+            });
+          },
         });
-        if (estimateController !== controller) return;
 
+        if (extractController !== controller) return;
+        extractController = null;
+
+        const documentId = await saveExtractedDocument(file, document);
         set({
-          estimate,
-          estimateFor: key,
-          estimateBusy: false,
+          document,
+          documentId,
+          upload: { file: null, active: false, progress: 0, analyzing: false },
           error: null,
+          notice: `Extracted ${document.sections.length} sections.`,
         });
-        void patchRecord({
-          estimate,
-          voice: state.options.voice,
-          formats: [...state.options.formats],
-          analysis: { ...state.options.analysis },
+        announce("Extraction complete. Review the sections below.");
+        track("extract-complete", {
+          sections: document.sections.length,
         });
       } catch (error) {
-        if (estimateController !== controller) return;
-        if (error instanceof DOMException && error.name === "AbortError") return;
-
-        const uiError = toUiError(error, "estimate", "Could not estimate this paper.");
-        set({
-          estimate: null,
-          estimateFor: null,
-          estimateBusy: false,
-          error: uiError,
-        });
-      }
-    },
-
-    async convert() {
-      let state = store.get();
-      if (
-        !state.document ||
-        !state.options.voice ||
-        state.jobStarting ||
-        state.options.formats.length === 0
-      ) {
-        return;
-      }
-
-      const key = estimateKey(state);
-      if (!state.estimate || state.estimateFor !== key) {
-        await actions.estimate();
-        state = store.get();
-        if (!state.document || !state.estimate) return;
-      }
-
-      set({ jobStarting: true, error: null });
-
-      if (!idempotencyKey) {
-        idempotencyKey =
-          globalThis.crypto?.randomUUID?.() ??
-          `job-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      }
-
-      try {
-        const job = await api.createJob({
-          documentId: state.document.document_id,
-          voice: state.options.voice,
-          formats: [...state.options.formats],
-          idempotencyKey,
-        });
-
-        idempotencyKey = null;
-        set({
-          job,
-          jobStarting: false,
-          cancelRequested: Boolean(job.cancel_requested),
-          error: null,
-          notice: "The job is queued.",
-        });
-        announce("Conversion queued.");
-        const persisted = await patchRecord({ job, jobId: job.job_id });
-        if (!persisted) {
+        if (extractController !== controller) return;
+        extractController = null;
+        if (error instanceof DOMException && error.name === "AbortError") {
           set({
-            notice:
-              "The job is queued, but this browser could not save it to local history. Keep this tab open to follow it.",
+            upload: { file: null, active: false, progress: 0, analyzing: false },
+            notice: "Extraction cancelled.",
           });
+          return;
         }
-        startPolling(job.job_id);
-      } catch (error) {
-        const uiError = toUiError(error, "job", "Could not start the conversion.");
-        if (uiError && uiError.status >= 400 && uiError.status < 500) {
-          idempotencyKey = null;
+        resetTurnstile();
+        set({
+          upload: { ...store.get().upload, active: false, analyzing: false },
+          error: toUiError(error, "upload", "Could not extract the PDF."),
+        });
+        if (
+          error instanceof ApiError &&
+          error.code === "rate_limited" &&
+          error.retryAfterSeconds
+        ) {
+          announce(`Rate limited. Try again in ${error.retryAfterSeconds}s.`);
         }
-        set({ jobStarting: false, error: uiError });
       }
     },
 
-    async retryJob() {
-      const prior = store.get().error;
-      // A retry after a lost response must send the same Idempotency-Key, or
-      // the server may create a second job. A retry after a finished/failed
-      // job is a new job, so it gets a new key.
-      const reuseKey =
-        prior?.scope === "job" &&
-        (prior.status === 0 ||
-          prior.status === 408 ||
-          prior.status === 429 ||
-          prior.status >= 500);
-      if (!reuseKey) idempotencyKey = null;
-      set({ job: null, cancelRequested: false, error: null, notice: null });
-      if (!store.get().estimate) await actions.estimate();
-      if (store.get().estimate) await actions.convert();
-    },
-
-    async cancel() {
-      const state = store.get();
-      if (!state.job || isTerminal(state.job.status) || state.cancelRequested) {
-        return;
-      }
-
-      set({ cancelRequested: true, error: null });
-      announce("Cancelling after the current section.");
-
-      try {
-        const job = await api.cancelJob(state.job.job_id);
-        set({ job, cancelRequested: Boolean(job.cancel_requested) });
-        void patchRecord({ job, jobId: job.job_id });
-      } catch (error) {
-        const uiError = toUiError(error, "job", "Could not cancel the job.");
-        if (uiError?.code === "job_finished") {
-          try {
-            const job = await api.job(state.job.job_id);
-            set({ job, cancelRequested: Boolean(job.cancel_requested) });
-          } catch {
-            set({ error: uiError });
-          }
-        } else {
-          set({ cancelRequested: false, error: uiError });
-        }
-      }
+    newConversion() {
+      abortAll();
+      set({
+        document: null,
+        documentId: null,
+        upload: { file: null, active: false, progress: 0, analyzing: false },
+        error: null,
+        notice: null,
+      });
     },
 
     /**
@@ -764,79 +362,9 @@ export function createActions(store, options = {}) {
     },
 
     /**
-     * @param {string} format
-     */
-    async download(format) {
-      const state = store.get();
-      if (!state.job) return;
-
-      set({ error: null });
-      const documentId = state.document?.document_id;
-
-      try {
-        let record = null;
-        if (documentId) {
-          record = await storage.getConversion(documentId).catch(() => null);
-        }
-
-        const saved = record?.audio?.[format];
-        if (saved) {
-          const meta = record?.audioMeta?.[format];
-          const blob = new Blob([saved], {
-            type: meta?.contentType || contentTypeFor(format),
-          });
-          triggerDownload(
-            blob,
-            meta?.filename ?? `audiobook.${extensionFor(format)}`,
-          );
-          set({
-            savedAudio: { ...store.get().savedAudio, [format]: true },
-            notice: `Saved the ${format.toUpperCase()} file from this browser.`,
-          });
-          announce(`${format.toUpperCase()} downloaded.`);
-          return;
-        }
-
-        const file = await api.fetchAudio(state.job.job_id, format);
-        triggerDownload(file.blob, file.filename);
-
-        if (documentId) {
-          const bytes = await file.blob.arrayBuffer();
-          const audio = { ...(record?.audio ?? {}), [format]: bytes };
-          const audioMeta = {
-            ...(record?.audioMeta ?? {}),
-            [format]: {
-              filename: file.filename,
-              contentType: file.contentType || contentTypeFor(format),
-              bytes: file.blob.size,
-              savedAt: new Date().toISOString(),
-            },
-          };
-          const persisted = await patchRecord({ audio, audioMeta });
-          set({
-            savedAudio: persisted
-              ? { ...store.get().savedAudio, [format]: true }
-              : store.get().savedAudio,
-            notice: persisted
-              ? `Saved the ${format.toUpperCase()} file to this browser.`
-              : `Downloaded the ${format.toUpperCase()} file, but this browser could not save it to local history.`,
-          });
-        } else {
-          set({ notice: `Downloaded the ${format.toUpperCase()} file.` });
-        }
-        announce(`${format.toUpperCase()} downloaded.`);
-      } catch (error) {
-        set({
-          error: toUiError(error, "download", "Could not download the audio."),
-        });
-      }
-    },
-
-    /**
      * @param {string} documentId
      */
     async restore(documentId) {
-      const state = store.get();
       let record;
       try {
         record = await storage.getConversion(documentId);
@@ -869,54 +397,15 @@ export function createActions(store, options = {}) {
         return;
       }
 
-      if (Date.parse(record.expiresAt) <= Date.now()) {
-        await storage.deleteConversion(documentId).catch(() => {});
-        await refreshHistory();
-        set({
-          error: {
-            code: "document_expired",
-            message: "That conversion has passed its retention window.",
-            retryable: false,
-            details: { expires_at: record.expiresAt },
-            status: 410,
-            scope: "history",
-          },
-        });
-        return;
-      }
-
       abortAll();
-      const defaults = defaultOptions(state.capabilities, state.voices);
-      const nextOptions = {
-        voice: record.voice || defaults.voice,
-        formats:
-          Array.isArray(record.formats) && record.formats.length > 0
-            ? record.formats
-            : defaults.formats,
-        analysis: { ...DEFAULT_ANALYSIS, ...(record.analysis ?? {}) },
-      };
-
       set({
         document: record.document,
-        estimate: record.estimate,
-        estimateFor: record.estimate ? estimateKey({ ...state, options: nextOptions }) : null,
-        job: record.job,
-        options: nextOptions,
+        documentId,
+        upload: { file: null, active: false, progress: 0, analyzing: false },
         historyOpen: false,
         error: null,
         notice: "Restored from this browser.",
-        savedAudio: Object.fromEntries(
-          Object.keys(record.audio ?? {}).map((format) => [format, true]),
-        ),
-        cancelRequested: Boolean(record.job?.cancel_requested),
       });
-
-      if (record.job && !isTerminal(record.job.status)) {
-        startPolling(record.job.job_id);
-      } else if (!record.job) {
-        actions.scheduleEstimate();
-      }
-
       announce("Conversion restored.");
     },
 
@@ -935,15 +424,12 @@ export function createActions(store, options = {}) {
     async deleteHistory(documentId) {
       try {
         await storage.deleteConversion(documentId);
-        if (store.get().document?.document_id === documentId) {
+        if (store.get().documentId === documentId) {
           abortAll();
           set({
             document: null,
-            estimate: null,
-            estimateFor: null,
-            job: null,
+            documentId: null,
             upload: { file: null, active: false, progress: 0, analyzing: false },
-            savedAudio: {},
             error: null,
             notice: "Removed from this browser.",
           });
@@ -972,16 +458,10 @@ export function createActions(store, options = {}) {
           historyAvailable: true,
           historyOpen: false,
           document: null,
-          estimate: null,
-          estimateFor: null,
-          job: null,
+          documentId: null,
           upload: { file: null, active: false, progress: 0, analyzing: false },
-          estimateBusy: false,
-          jobStarting: false,
-          cancelRequested: false,
-          savedAudio: {},
           error: null,
-          notice: "Local history cleared. The server copy is unchanged.",
+          notice: "Local history cleared.",
         });
         announce("Local history cleared.");
       } catch {
@@ -998,83 +478,6 @@ export function createActions(store, options = {}) {
       }
     },
 
-    async deleteCurrent() {
-      const state = store.get();
-      const document = state.document;
-      if (!document) return;
-
-      try {
-        await api.deleteDocument(document.document_id);
-      } catch (error) {
-        const uiError = toUiError(error, "delete", "Could not delete the document.");
-        if (uiError?.status !== 404) {
-          set({ error: uiError });
-          return;
-        }
-      }
-
-      await storage.deleteConversion(document.document_id).catch(() => {});
-      abortAll();
-      set({
-        document: null,
-        estimate: null,
-        estimateFor: null,
-        job: null,
-        upload: { file: null, active: false, progress: 0, analyzing: false },
-        savedAudio: {},
-        error: null,
-        notice: "Document deleted from the server and this browser.",
-      });
-      await refreshHistory();
-      announce("Document deleted.");
-    },
-
-    newConversion() {
-      abortAll();
-      idempotencyKey = null;
-      const state = store.get();
-      set({
-        document: null,
-        estimate: null,
-        estimateFor: null,
-        job: null,
-        upload: { file: null, active: false, progress: 0, analyzing: false },
-        estimateBusy: false,
-        jobStarting: false,
-        cancelRequested: false,
-        error: null,
-        notice: null,
-        savedAudio: {},
-      });
-    },
-
-    async refreshVoices() {
-      try {
-        const catalog = await api.voices();
-        const state = store.get();
-        set({
-          voices: catalog.voices ?? [],
-          options: state.options.voice
-            ? state.options
-            : defaultOptions(state.capabilities, catalog.voices ?? []),
-          error: null,
-        });
-        announce("Voice catalog refreshed.");
-      } catch (error) {
-        set({
-          error: toUiError(error, "voices", "Could not refresh the voice catalog."),
-        });
-      }
-    },
-
-    resumeCurrentJob() {
-      const state = store.get();
-      if (!state.job || isTerminal(state.job.status)) return;
-      startPolling(state.job.job_id);
-      set({ error: null, notice: "Resumed polling for the current job." });
-      announce("Resumed polling.");
-    },
-
     dismissError() {
       set({ error: null });
     },
@@ -1084,71 +487,21 @@ export function createActions(store, options = {}) {
     },
   };
 
-  // Upload is defined after the object because it calls estimate() and
-  // scheduleEstimate() through the same action surface.
-  actions.upload = async function upload() {
-    const state = store.get();
-    const file = state.upload.file;
-    if (!file || state.upload.active) return;
-
-    uploadController?.abort();
-    uploadController = new AbortController();
-    const controller = uploadController;
-    idempotencyKey = null;
-
-    set({
-      upload: { ...state.upload, active: true, progress: 0, analyzing: false },
-      error: null,
-      notice: null,
-    });
-    track("upload-started");
-
-    try {
-      const document = await api.uploadDocument(file, state.options.analysis, {
-        signal: controller.signal,
-        onProgress: (fraction) => {
-          const current = store.get();
-          set({
-            upload: {
-              ...current.upload,
-              progress: fraction,
-              analyzing: fraction >= 0.999,
-            },
-          });
-        },
-      });
-
-      if (uploadController !== controller) return;
-      uploadController = null;
-
-      set({
-        document,
-        estimate: null,
-        estimateFor: null,
-        job: null,
-        upload: { file: null, active: false, progress: 0, analyzing: false },
-        error: null,
-        notice: `Analyzed ${document.sections.length} sections.`,
-      });
-      announce("PDF analyzed. Review the sections and estimate.");
-      await saveUploadedDocument(file);
-      await actions.estimate();
-    } catch (error) {
-      if (uploadController !== controller) return;
-      uploadController = null;
-      if (error instanceof DOMException && error.name === "AbortError") {
-        set({
-          upload: { file: null, active: false, progress: 0, analyzing: false },
-          notice: "Upload cancelled.",
-        });
-        return;
-      }
-      set({
-        upload: { ...store.get().upload, active: false, analyzing: false },
-        error: toUiError(error, "upload", "Could not analyze the PDF."),
-      });
-    }
-  };
-
   return actions;
+}
+
+/**
+ * @param {Blob} blob
+ * @param {string} filename
+ */
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }

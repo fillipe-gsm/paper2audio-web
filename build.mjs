@@ -4,16 +4,18 @@
 //
 // Deployments configure two optional environment variables:
 //
-//   UMAMI_WEBSITE_ID  - self-hosted Umami website id; replaces the
-//                       __UMAMI_WEBSITE_ID__ placeholder. When unset, the
-//                       placeholder stays and analytics stays disabled
-//                       (see site/assets/js/analytics.js).
-//   PTA_API_BASE      - extraction API origin (e.g. https://api.paper2audio.dev);
-//                       injected as window.__PTA_CONFIG__ so config.js picks
-//                       it up. When unset, the app keeps its same-origin
-//                       default (see site/assets/js/app/config.js).
+//   UMAMI_WEBSITE_ID    - self-hosted Umami website id; replaces the
+//                         __UMAMI_WEBSITE_ID__ placeholder. When unset, the
+//                         placeholder stays and analytics stays disabled
+//                         (see site/assets/js/analytics.js).
+//   PTA_API_BASE        - extraction API origin (e.g. https://api.paper2audio.dev);
+//                         injected as window.__PTA_CONFIG__ so config.js
+//                         picks it up. When unset, the app keeps its
+//                         same-origin default (see app/config.js).
+//   TURNSTILE_SITE_KEY  - Turnstile widget site key; unset keeps the widget
+//                         unrendered and extraction token-less (local/dev).
 //
-// Both are no-ops when unset: the deploy output is then an untouched copy
+// All are no-ops when unset: the deploy output is then an untouched copy
 // of the source tree.
 
 import {
@@ -64,11 +66,15 @@ function requireSafe(name, value) {
 
 const umamiId = requireSafe("UMAMI_WEBSITE_ID", process.env.UMAMI_WEBSITE_ID);
 const apiBase = requireSafe("PTA_API_BASE", process.env.PTA_API_BASE);
+const turnstileKey = requireSafe(
+  "TURNSTILE_SITE_KEY",
+  process.env.TURNSTILE_SITE_KEY,
+);
 
 rmSync(DIST, { force: true, recursive: true });
 cpSync(SRC, DIST, { recursive: true });
 
-if (umamiId || apiBase) {
+if (umamiId || apiBase || turnstileKey) {
   let touched = 0;
   for (const file of htmlFiles(DIST)) {
     const original = readFileSync(file, "utf8");
@@ -78,8 +84,12 @@ if (umamiId || apiBase) {
       html = html.replaceAll("__UMAMI_WEBSITE_ID__", umamiId);
     }
 
-    if (apiBase) {
-      const config = `<script>window.__PTA_CONFIG__ = { apiBase: "${apiBase}" };</script>`;
+    if (apiBase || turnstileKey) {
+      /** @type {Record<string, string>} */
+      const values = {};
+      if (apiBase) values.apiBase = apiBase;
+      if (turnstileKey) values.turnstileSiteKey = turnstileKey;
+      const config = `<script>window.__PTA_CONFIG__ = ${JSON.stringify(values)};</script>`;
       if (!html.includes("__PTA_CONFIG__")) {
         html = html.replace("</head>", `  ${config}\n  </head>`);
       }
@@ -97,5 +107,6 @@ if (umamiId || apiBase) {
 
 console.log(
   `build.mjs: umami=${umamiId ? "injected" : "disabled"}, ` +
-    `apiBase=${apiBase ? "injected" : "same-origin"}`,
+    `apiBase=${apiBase ? "injected" : "same-origin"}, ` +
+    `turnstile=${turnstileKey ? "injected" : "off"}`,
 );

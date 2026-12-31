@@ -1,0 +1,52 @@
+{
+  "analysis_version": 3,
+  "title": "Deep learning for tiny datasets",
+  "authors": "Ada Lovelace, Grace Hopper",
+  "abstract": "We study how far a tiny dataset can be stretched before the model notices.",
+  "keywords": "tiny data; deep learning; evaluation",
+  "slug": "deep-learning-for-tiny-datasets",
+  "metadata": { "Pages": "6", "Title": "Deep learning for tiny datasets" },
+  "report": { "ocr_used": false, "fallback_title": false, "warnings": [] },
+  "estimated_minutes": 9.2,
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "section",
+      "label": "1. Introduction",
+      "title": "Introduction",
+      "level": 1,
+      "start_page": 1,
+      "end_page": 2,
+      "text": "Tiny datasets are everywhere. This paper asks how much signal they can carry.",
+      "chunk_texts": ["Tiny datasets are everywhere.", "This paper asks how much signal they can carry."],
+      "chars": 78,
+      "estimated_minutes": 0.6
+    },
+    {
+      "id": "s2",
+      "kind": "section",
+      "label": "2. Method",
+      "title": "Method",
+      "level": 1,
+      "start_page": 2,
+      "end_page": 4,
+      "text": "We stretch the dataset until validation loss stops improving.",
+      "chunk_texts": ["We stretch the dataset until validation loss stops improving."],
+      "chars": 60,
+      "estimated_minutes": 0.5
+    },
+    {
+      "id": "s3",
+      "kind": "references",
+      "label": "References",
+      "title": "References",
+      "level": 1,
+      "start_page": 5,
+      "end_page": 6,
+      "text": "[1] A. Author. Tiny data, big dreams. 2026.",
+      "chunk_texts": ["[1] A. Author. Tiny data, big dreams. 2026."],
+      "chars": 44,
+      "estimated_minutes": 0.3
+    }
+  ]
+}

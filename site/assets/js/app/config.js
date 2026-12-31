@@ -1,10 +1,13 @@
 /**
  * Deployment configuration.
  *
- * Keep this file dependency-free: a deployment may replace it to point at a
- * different API origin, but the default is same-origin (the recommended setup).
+ * Keep this file dependency-free: a deployment injects `__PTA_CONFIG__`
+ * (build.mjs, from environment variables) to point at a different API origin
+ * and to configure the Turnstile widget. The defaults — same-origin API, no
+ * site key — match local development against a service with Turnstile
+ * verification disabled.
  *
- * @typedef {{ apiBase?: string, history?: { maxRecords?: number } }} UiConfig
+ * @typedef {{ apiBase?: string, turnstileSiteKey?: string, history?: { maxRecords?: number } }} UiConfig
  */
 
 /** @type {UiConfig} */
@@ -17,6 +20,10 @@ export const config = Object.freeze({
   apiBase:
     typeof injected.apiBase === "string"
       ? injected.apiBase.replace(/\/+$/, "")
+      : "",
+  turnstileSiteKey:
+    typeof injected.turnstileSiteKey === "string"
+      ? injected.turnstileSiteKey
       : "",
   history: Object.freeze({
     maxRecords:

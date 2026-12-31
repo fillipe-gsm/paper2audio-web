@@ -2,207 +2,192 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
-  api,
   apiUrl,
-  fetchAudio,
+  extractDocument,
   request,
 } from "../../site/assets/js/app/api.js";
 
-function jsonResponse(body, status = 200, headers = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...headers },
-  });
-}
-
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("apiUrl", () => {
   it("keeps same-origin paths root-relative", () => {
-    expect(apiUrl("/v1/voices")).toBe("/v1/voices");
-    expect(apiUrl("v1/voices")).toBe("/v1/voices");
+    expect(apiUrl("/extract")).toBe("/extract");
+    expect(apiUrl("extract")).toBe("/extract");
   });
 });
 
-describe("request", () => {
-  it("returns parsed JSON and sends same-origin credentials", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({
-        voices: [{ id: "af_heart", name: "Heart", language: "en_US" }],
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
+/** A minimal recording XHR double for the upload path. */
+class FakeXhr {
+  constructor() {
+    this.status = 0;
+    this.responseText = "";
+    this.upload = { addEventListener: vi.fn() };
+    this.headers = new Map();
+    this.open = vi.fn();
+    this.setRequestHeader = vi.fn();
+    this.send = vi.fn((body) => {
+      this.requestBody = body;
+    });
+    this.addEventListener = (name, handler) => {
+      this.handlers ??= {};
+      (this.handlers[name] ??= []).push(handler);
+    };
+    this.removeEventListener = vi.fn();
+    this.getResponseHeader = (name) => this.headers.get(name) ?? null;
+  }
 
-    const catalog = await api.voices();
+  emit(name, event) {
+    for (const handler of this.handlers?.[name] ?? []) handler(event);
+  }
 
-    expect(catalog.voices[0].id).toBe("af_heart");
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/v1/voices",
-      expect.objectContaining({
-        credentials: "same-origin",
-        method: "GET",
-      }),
+  respondWith(status, body, headers = []) {
+    this.status = status;
+    this.responseText = body;
+    for (const [name, value] of headers) this.headers.set(name, value);
+    this.emit("load", {});
+  }
+}
+
+const FILE = /** @type {any} */ (
+  new File(["%PDF-1.4\n% test\n"], "paper.pdf", { type: "application/pdf" })
+);
+
+describe("extractDocument", () => {
+  it("posts the file to /extract and resolves the document", async () => {
+    const xhr = new FakeXhr();
+    vi.stubGlobal("XMLHttpRequest", /** @type {any} */ (function () {
+      return xhr;
+    }));
+    const document = { title: "A paper", sections: [] };
+
+    const pending = extractDocument(FILE, {
+      turnstileToken: "tok",
+    });
+    xhr.respondWith(200, JSON.stringify(document));
+
+    await expect(pending).resolves.toStrictEqual(document);
+    expect(xhr.open).toHaveBeenCalledWith("POST", "/extract");
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith(
+      "X-Turnstile-Token",
+      "tok",
     );
+    expect(xhr.requestBody).toBeInstanceOf(FormData);
   });
 
-  it("turns the API error envelope into ApiError", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          {
-            error: {
-              code: "invalid_pdf",
-              message: "This PDF has no text layer.",
-              retryable: false,
-              details: { pages: 0 },
-            },
-          },
-          422,
-        ),
-      ),
-    );
+  it("omits the Turnstile header when there is no token", async () => {
+    const xhr = new FakeXhr();
+    vi.stubGlobal("XMLHttpRequest", /** @type {any} */ (function () {
+      return xhr;
+    }));
 
-    await expect(api.estimate("doc_a", { voice: "af_heart", maxSeconds: null }))
-      .rejects.toMatchObject({
-        name: "ApiError",
-        status: 422,
-        code: "invalid_pdf",
-        retryable: false,
-        details: { pages: 0 },
-      });
+    const pending = extractDocument(FILE);
+    xhr.respondWith(200, JSON.stringify({ sections: [] }));
+
+    await pending;
+    const headerCalls = xhr.setRequestHeader.mock.calls.map((call) => call[0]);
+    expect(headerCalls).not.toContain("X-Turnstile-Token");
   });
 
-  it("tolerates a missing details field", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          {
-            error: {
-              code: "job_not_found",
-              message: "unknown job",
-              retryable: false,
-            },
-          },
-          404,
-        ),
-      ),
+  it("turns the error envelope into ApiError", async () => {
+    const xhr = new FakeXhr();
+    vi.stubGlobal("XMLHttpRequest", /** @type {any} */ (function () {
+      return xhr;
+    }));
+
+    const pending = extractDocument(FILE);
+    xhr.respondWith(
+      422,
+      JSON.stringify({
+        error: {
+          code: "no_text_layer",
+          message: "This PDF has no text layer.",
+          retryable: false,
+          details: { pages: 0 },
+        },
+      }),
     );
 
-    await expect(request("/v1/jobs/missing")).rejects.toMatchObject({
-      code: "job_not_found",
-      details: null,
+    await expect(pending).rejects.toMatchObject({
+      name: "ApiError",
+      status: 422,
+      code: "no_text_layer",
+      retryable: false,
+      details: { pages: 0 },
     });
   });
 
-  it("handles a non-JSON proxy error", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response("<html>bad gateway</html>", {
-          status: 502,
-          headers: { "Content-Type": "text/html" },
-        }),
-      ),
-    );
+  it("surfaces network failures as retryable", async () => {
+    const xhr = new FakeXhr();
+    vi.stubGlobal("XMLHttpRequest", /** @type {any} */ (function () {
+      return xhr;
+    }));
 
-    await expect(request("/v1/capabilities")).rejects.toMatchObject({
-      status: 502,
-      code: "http_error",
-      message: "The conversion service is temporarily unavailable.",
-    });
-  });
+    const pending = extractDocument(FILE);
+    xhr.emit("error", {});
 
-  it("parses Retry-After", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          {
-            error: {
-              code: "upload_limit_reached",
-              message: "too many uploads",
-              retryable: false,
-            },
-          },
-          429,
-          { "Retry-After": "3600" },
-        ),
-      ),
-    );
-
-    const error = await request("/v1/documents", { method: "POST" }).catch(
-      (caught) => caught,
-    );
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error.retryAfterSeconds).toBe(3600);
-  });
-
-  it("returns null for 204", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
-    );
-
-    await expect(api.deleteDocument("doc_a")).resolves.toBeNull();
-  });
-
-  it("reports a network error as retryable", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-
-    await expect(api.capabilities()).rejects.toMatchObject({
+    await expect(pending).rejects.toMatchObject({
+      name: "ApiError",
       code: "network_error",
       retryable: true,
     });
   });
-
-  it("times out a request that never settles", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        (_url, init) =>
-          new Promise((_resolve, reject) => {
-            init.signal.addEventListener("abort", () =>
-              reject(new DOMException("Aborted", "AbortError")),
-            );
-          }),
-      ),
-    );
-
-    const pending = request("/v1/capabilities", { timeoutMs: 1000 });
-    const assertion = expect(pending).rejects.toMatchObject({
-      code: "timeout",
-      retryable: true,
-    });
-
-    await vi.advanceTimersByTimeAsync(1000);
-    await assertion;
-  });
 });
 
-describe("fetchAudio", () => {
-  it("returns the blob and filename", async () => {
+describe("request", () => {
+  it("posts JSON bodies and parses JSON responses", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(request("/feedback", { method: "POST", body: { stage: "x" } }))
+      .resolves.toMatchObject({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/feedback",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("keeps the error envelope mapping for fetch failures", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(new Blob(["fake-audio"]), {
-          status: 200,
-          headers: {
-            "Content-Type": "audio/mp4",
-            "Content-Disposition": 'attachment; filename="deep-learning.m4b"',
+        new Response(
+          JSON.stringify({
+            error: { code: "rate_limited", message: "Slow down.", retryable: true },
+          }),
+          {
+            status: 429,
+            headers: {
+              "Content-Type": "application/json",
+              "Retry-After": "7",
+            },
           },
-        }),
+        ),
       ),
     );
 
-    const file = await fetchAudio("job_a", "m4b");
-    expect(file.filename).toBe("deep-learning.m4b");
-    expect(file.contentType).toBe("audio/mp4");
-    expect(file.blob.size).toBeGreaterThan(0);
+    await expect(request("/feedback", { method: "POST", body: {} })).rejects
+      .toMatchObject({
+        name: "ApiError",
+        status: 429,
+        code: "rate_limited",
+        retryable: true,
+        retryAfterSeconds: 7,
+      });
+  });
+});
+
+describe("ApiError", () => {
+  it("defaults to a non-retryable http error", () => {
+    const error = new ApiError("boom");
+    expect(error.status).toBe(0);
+    expect(error.code).toBe("http_error");
+    expect(error.retryable).toBe(false);
   });
 });
