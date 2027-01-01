@@ -201,6 +201,11 @@ test("pauses mid-conversion and resumes from the checkpoint", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Converting to audio" }),
   ).toBeVisible({ timeout: 60_000 });
+
+  // The single ad slot lives on the wait screen; with no network id
+  // configured it is a house placeholder loading no third-party script.
+  await expect(page.getByTestId("ad-slot")).toBeVisible();
+
   await page.getByRole("button", { name: "Pause and save progress" }).click();
 
   await expect(
