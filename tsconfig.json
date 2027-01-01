@@ -14,5 +14,5 @@
     "types": []
   },
   "include": ["site/assets/js/**/*.js", "site/assets/js/**/*.d.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "site/assets/vendor", "site/assets/kitten"]
 }

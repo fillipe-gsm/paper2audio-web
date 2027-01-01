@@ -12,14 +12,16 @@ The app is a three-step flow: upload → review → listen. Synthesis uses
 model payloads self-hosted from the site itself; the engine runs inside a
 module Web Worker, per-chunk PCM checkpoints land in IndexedDB, and a
 paused/refreshed/crashed run resumes from its checkpoint. Downloads:
-**chaptered M4B** (AAC 64 kbps via WebCodecs, one chapter per section,
-QuickTime chapter track + Nero chpl + iTunes metadata, assembled by a
-minimal pure-JS muxer in `site/assets/js/app/synthesis/m4b/`), per-section
-M4B files, and a WAV fallback. **M4B needs a browser with AAC encoding**
-(Safari everywhere, branded Chrome on Windows/macOS); on Linux browsers the
-WAV download is offered instead — a small single-threaded wasm AAC encoder
-would close that gap later if needed. The engine decision and device
-benchmarks are recorded in `docs/synthesis-engine.md`.
+**chaptered M4B** (AAC-LC 64 kbps, one chapter per section, QuickTime
+chapter track + Nero chpl + iTunes metadata, assembled by a minimal
+pure-JS muxer in `site/assets/js/app/synthesis/m4b/`), per-section M4B
+files, and a WAV fallback. Encoding runs through WebCodecs where the
+browser has an AAC encoder (Safari, branded Chrome on Windows/macOS) and
+falls back to the vendored Fraunhofer FDK encoder compiled to wasm
+(`site/assets/vendor/aac/`, fetched only when WebCodecs can't serve the
+config) — so **M4B export works in every modern browser**, Firefox and
+Linux Chromium included. The engine decision and device benchmarks are
+recorded in `docs/synthesis-engine.md`.
 
 ## Provenance
 

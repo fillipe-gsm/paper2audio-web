@@ -1,17 +1,22 @@
 /**
- * AAC-LC encoding via WebCodecs AudioEncoder.
+ * AAC-LC encoding for M4B assembly.
  *
- * Chrome, Firefox (130+), and Safari (16.4+) ship AAC encoding; when a
- * browser does not, callers fall back to the WAV download that synthesis
- * already produces.
+ * The vendored `@audio/encode-aac-fdk` probes WebCodecs first: browsers
+ * with a real AAC encoder (Safari, branded Chrome on Windows/macOS) use
+ * it natively; everywhere else (Firefox, unbranded Chromium — Linux
+ * included) it transparently runs the Fraunhofer FDK AAC encoder compiled
+ * to WebAssembly (~480 KB, fetched only on first use). Both paths output
+ * ADTS-framed AAC, which we strip to the raw frames the muxer wants.
  */
+import aac from "../../../../vendor/aac/aac-encode.js";
+import { audioSpecificConfig } from "./asc.js";
 
 export const AAC_CODEC = "mp4a.40.2";
 
-/** Thrown when the browser has no usable AAC encoder. */
+/** Thrown when no AAC encoding path works at all (rare). */
 export class EncodingUnsupported extends Error {
   constructor() {
-    super("This browser cannot encode AAC audio (WebCodecs unavailable).");
+    super("This browser cannot encode AAC audio.");
     this.name = "EncodingUnsupported";
     this.code = "encoding_unsupported";
   }
@@ -27,74 +32,41 @@ export class EncodingUnsupported extends Error {
  * @param {{
  *   sampleRate: number,
  *   bitrate?: number,
- *   audioEncoderCtor?: typeof AudioEncoder,
+ *   encoderFactory?: typeof aac,
  * }} options
  * @returns {Promise<AacEncoder>}
  */
 export async function createAacEncoder(options) {
   const { sampleRate, bitrate = 64_000 } = options;
-  const Encoder = options.audioEncoderCtor ?? globalThis.AudioEncoder;
+  const makeEncoder =
+    options.encoderFactory ??
+    (/** @type {typeof aac} */ (aac));
 
-  if (!Encoder) throw new EncodingUnsupported();
+  /** @type {{ encode: (channels: Float32Array[]) => Uint8Array | Promise<Uint8Array>, flush: () => Uint8Array | Promise<Uint8Array>, free?: () => void, frameLength?: number }} */
+  let encoder;
+  try {
+    encoder = await makeEncoder({
+      sampleRate,
+      channels: 1,
+      bitrate: Math.round(bitrate / 1000),
+      profile: "lc",
+    });
+  } catch (error) {
+    throw new EncodingUnsupported();
+  }
 
-  /** @type {AudioEncoderConfig} */
-  const config = {
-    codec: AAC_CODEC,
-    sampleRate,
-    numberOfChannels: 1,
-    bitrate,
-  };
-
-  const support = await Encoder.isConfigSupported(config);
-  if (!support?.supported) throw new EncodingUnsupported();
+  const frameLength = encoder.frameLength ?? 1024;
 
   /** @type {{ data: Uint8Array, durationSamples: number }[]} */
   const frames = [];
-  /** @type {Uint8Array | null} */
-  let asc = null;
-  /** @type {(reason: any) => void} */
-  let fail = () => {};
-  const failure = new Promise((_, reject) => {
-    fail = reject;
-  });
-
-  const encoder = new Encoder({
-    output: (chunk, metadata) => {
-      const description = metadata?.decoderConfig?.description;
-      if (description && !asc) {
-        asc = new Uint8Array(
-          description instanceof ArrayBuffer
-            ? description.slice(0)
-            : new Uint8Array(
-                /** @type {ArrayBuffer} */ (
-                  /** @type {ArrayBufferView} */ (description).buffer
-                ).slice(
-                  /** @type {ArrayBufferView} */ (description).byteOffset,
-                  /** @type {ArrayBufferView} */ (description).byteOffset +
-                    /** @type {ArrayBufferView} */ (description).byteLength,
-                ),
-              ),
-        );
-      }
-
-      const data = new Uint8Array(chunk.byteLength);
-      chunk.copyTo(data);
-
-      // AAC-LC frames carry 1024 samples; fall back to the reported duration.
-      const durationSamples = chunk.duration
-        ? Math.round((chunk.duration * sampleRate) / 1e6)
-        : 1024;
-
-      frames.push({ data, durationSamples: Math.max(1, durationSamples) });
-    },
-    error: (error) => fail(error),
-  });
-  encoder.configure(config);
-
-  /** @type {number} */
-  let timestampUs = 0;
   /** @type {number} */
   let pushedSamples = 0;
+
+  const collect = async (output) => {
+    for (const frame of stripAdts(await output)) {
+      frames.push({ data: frame, durationSamples: frameLength });
+    }
+  };
 
   return {
     /**
@@ -107,23 +79,15 @@ export async function createAacEncoder(options) {
         planar[i] = samples[i] / 0x8000;
       }
 
-      const audioData = new AudioData({
-        format: "f32-planar",
-        sampleRate,
-        numberOfFrames: samples.length,
-        numberOfChannels: 1,
-        timestamp: timestampUs,
-        data: planar,
-      });
-      timestampUs += Math.round((samples.length / sampleRate) * 1e6);
       pushedSamples += samples.length;
-      encoder.encode(audioData);
-      audioData.close();
+      // Frame appends happen in microtask order, so per-push output stays in
+      // sequence even when the WebCodecs path resolves asynchronously.
+      void collect(encoder.encode([planar]));
     },
 
     async flush() {
-      await Promise.race([encoder.flush(), failure]);
-      encoder.close();
+      await collect(encoder.flush());
+      encoder.free?.();
 
       if (frames.length === 0) {
         throw new EncodingUnsupported();
@@ -131,11 +95,50 @@ export async function createAacEncoder(options) {
 
       return {
         frames,
-        asc:
-          asc ??
-          (await import("./asc.js")).audioSpecificConfig(sampleRate, 1),
+        asc: audioSpecificConfig(sampleRate, 1),
         totalSamples: pushedSamples,
       };
     },
   };
+}
+
+/**
+ * Split ADTS-framed AAC into raw frames (headers dropped).
+ *
+ * @param {Uint8Array} adts
+ * @returns {Uint8Array[]}
+ */
+export function stripAdts(adts) {
+  /** @type {Uint8Array[]} */
+  const frames = [];
+  let position = 0;
+
+  while (position + 7 <= adts.length) {
+    if (adts[position] !== 0xff || (adts[position + 1] & 0xf0) !== 0xf0) {
+      throw new Error("Not an ADTS stream (bad syncword)");
+    }
+
+    const protectionAbsent = (adts[position + 1] & 0x01) === 1;
+    const headerSize = protectionAbsent ? 7 : 9;
+    const length =
+      ((adts[position + 3] & 0x03) << 11) |
+      (adts[position + 4] << 3) |
+      (adts[position + 5] >> 5);
+
+    if (length < headerSize + 1) {
+      throw new Error("Corrupt ADTS frame length");
+    }
+    if (position + length > adts.length) {
+      throw new Error("Truncated ADTS frame");
+    }
+
+    frames.push(adts.slice(position + headerSize, position + length));
+    position += length;
+  }
+
+  if (frames.length === 0) {
+    throw new Error("No ADTS frames found");
+  }
+
+  return frames;
 }
