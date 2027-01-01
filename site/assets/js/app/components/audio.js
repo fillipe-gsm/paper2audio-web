@@ -4,14 +4,30 @@ import { icon } from "../icons.js";
 import { stepper } from "./stepper.js";
 
 /**
- * Step 3 when the audio is ready: player, download, and the local-only
- * framing. Nothing here talks to a server.
+ * Step 3 when the audio is ready: player, downloads (audiobook M4B with
+ * chapters, per-section M4B, WAV), and the local-only framing. Nothing here
+ * talks to a server.
  *
  * @param {any} state
  * @returns {HTMLElement}
  */
 export function renderAudio(state) {
   const synthesis = state.synthesis;
+  const exporting = state.exporting;
+
+  const exportLabel =
+    exporting?.active
+      ? `Encoding… ${exporting.done}/${exporting.total}`
+      : "Download audiobook (M4B)";
+
+  const sections = (state.document?.sections ?? []).map(
+    (section, index) =>
+      el(
+        "option",
+        { value: String(index) },
+        section.label || section.title || `Section ${index + 1}`,
+      ),
+  );
 
   return el(
     "section",
@@ -64,9 +80,20 @@ export function renderAudio(state) {
         {
           class: "button button--primary",
           type: "button",
-          "data-action": "download-audio",
+          "data-action": "download-audiobook",
+          disabled: exporting?.active || undefined,
         },
         icon("download"),
+        exportLabel,
+      ),
+      el(
+        "button",
+        {
+          class: "button button--secondary",
+          type: "button",
+          "data-action": "download-audio",
+          disabled: exporting?.active || undefined,
+        },
         "Download audio (WAV)",
       ),
       el(
@@ -88,6 +115,42 @@ export function renderAudio(state) {
         },
         "Remove audio",
       ),
+    ),
+    sections.length > 1
+      ? el(
+          "div",
+          { class: "convert-card__row" },
+          el(
+            "label",
+            { class: "small", for: "section-download-select" },
+            "Per-section files",
+          ),
+          el(
+            "select",
+            {
+              id: "section-download-select",
+              class: "variant-select",
+              "data-section-select": "true",
+            },
+            ...sections,
+          ),
+          el(
+            "button",
+            {
+              class: "button button--secondary",
+              type: "button",
+              "data-action": "download-section-audio",
+              disabled: exporting?.active || undefined,
+            },
+            "Download section (M4B)",
+          ),
+        )
+      : null,
+    el(
+      "p",
+      { class: "small muted" },
+      "The M4B has one chapter per section (1.5 s pauses between sections),",
+      " encoded at 64 kbps — ready for any audiobook player.",
     ),
   );
 }

@@ -72,6 +72,7 @@ function mainKey(state) {
     state.synthesis.sectionTitle,
     state.audioOpen ? "1" : "0",
     state.audioUrl ? "1" : "0",
+    state.exporting ? `${state.exporting.kind}:${state.exporting.done}/${state.exporting.total}` : "",
     state.error ? `${state.error.scope}:${state.error.code}` : "",
     state.notice ?? "",
   ].join("|");
@@ -210,6 +211,12 @@ function errorTitle(error) {
       return "English only for now";
     case "engine_load_failed":
       return "Could not load the speech engine";
+    case "encoding_unsupported":
+      return "M4B not supported here";
+    case "checkpoint_missing":
+      return "Saved audio incomplete";
+    case "export_failed":
+      return "Could not assemble the audiobook";
     case "no_chunks":
       return "Nothing to convert";
     case "no_text_layer":
@@ -493,6 +500,19 @@ async function handleClick(event) {
       await actions.downloadAudio();
       break;
 
+    case "download-audiobook":
+      await actions.downloadAudiobook();
+      break;
+
+    case "download-section-audio": {
+      const select = mainRoot.querySelector("[data-section-select]");
+      const index = Number(
+        select instanceof HTMLSelectElement ? select.value : "0",
+      );
+      await actions.downloadSectionM4B(Number.isInteger(index) ? index : 0);
+      break;
+    }
+
     case "delete-audio": {
       if (!documentId) break;
       const confirmed = await askConfirm({
@@ -617,7 +637,11 @@ mainRoot.addEventListener("drop", (event) => {
 
 window.addEventListener("beforeunload", (event) => {
   const state = store.get();
-  if (state.upload.active || state.synthesis.status === "running") {
+  if (
+    state.upload.active ||
+    state.synthesis.status === "running" ||
+    state.exporting?.active
+  ) {
     event.preventDefault();
     event.returnValue = "";
   }

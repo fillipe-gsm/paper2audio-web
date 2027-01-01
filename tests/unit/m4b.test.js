@@ -230,14 +230,20 @@ describe("assembly", () => {
     });
   }
 
+  /** Streaming section source over a fixed PCM buffer. */
+  function section(title, chunkCount, pcm) {
+    return {
+      title,
+      chunkCount,
+      readChunk: async () => pcm,
+    };
+  }
+
   it("builds a chaptered audiobook with the section gap", async () => {
     const pcm = new Int16Array(2048).buffer;
     const progress = [];
     const result = await assembleAudiobook(
-      [
-        { title: "1. Intro", pcmChunks: [pcm, pcm] },
-        { title: "2. Method", pcmChunks: [pcm] },
-      ],
+      [section("1. Intro", 2, pcm), section("2. Method", 1, pcm)],
       {
         sampleRate: 24000,
         title: "Book",
@@ -266,7 +272,7 @@ describe("assembly", () => {
   it("builds a single section without chapters", async () => {
     const pcm = new Int16Array(1024).buffer;
     const result = await assembleSectionAudio(
-      { title: "1. Intro", pcmChunks: [pcm] },
+      section("1. Intro", 1, pcm),
       { sampleRate: 24000, encoderFactory: fakeEncoderFactory() },
     );
 
@@ -280,10 +286,7 @@ describe("assembly", () => {
   it("skips empty sections", async () => {
     const pcm = new Int16Array(1024).buffer;
     const result = await assembleAudiobook(
-      [
-        { title: "Empty", pcmChunks: [] },
-        { title: "Real", pcmChunks: [pcm] },
-      ],
+      [section("Empty", 0, pcm), section("Real", 1, pcm)],
       { sampleRate: 24000, encoderFactory: fakeEncoderFactory() },
     );
 
@@ -293,11 +296,51 @@ describe("assembly", () => {
 
   it("refuses documents with no audio", async () => {
     await expect(
-      assembleAudiobook([{ title: "Empty", pcmChunks: [] }], {
+      assembleAudiobook([section("Empty", 0, new ArrayBuffer(0))], {
         sampleRate: 24000,
         encoderFactory: fakeEncoderFactory(),
       }),
     ).rejects.toThrow(/No audio/);
+  });
+
+  it("fails cleanly when a checkpoint is missing", async () => {
+    const pcm = new Int16Array(1024).buffer;
+    await expect(
+      assembleAudiobook(
+        [
+          {
+            title: "Gappy",
+            chunkCount: 2,
+            readChunk: async (index) => (index === 0 ? pcm : null),
+          },
+        ],
+        { sampleRate: 24000, encoderFactory: fakeEncoderFactory() },
+      ),
+    ).rejects.toMatchObject({ code: "checkpoint_missing" });
+  });
+
+  it("streams chunks one at a time", async () => {
+    const pcm = new Int16Array(1024).buffer;
+    let live = 0;
+    let peak = 0;
+    await assembleAudiobook(
+      [
+        {
+          title: "S",
+          chunkCount: 3,
+          readChunk: async () => {
+            live += 1;
+            peak = Math.max(peak, live);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            live -= 1;
+            return pcm;
+          },
+        },
+      ],
+      { sampleRate: 24000, encoderFactory: fakeEncoderFactory() },
+    );
+    // A preloaded-array API would show 3 concurrent buffers.
+    expect(peak).toBe(1);
   });
 });
 

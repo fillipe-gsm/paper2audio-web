@@ -5,6 +5,10 @@
  * between sections, 64 kbps AAC, chapter start at the section's first
  * audio sample). Per-section files are the same pipeline with one section
  * and no chapters.
+ *
+ * Sections are streaming sources: chunks are pulled one at a time through
+ * `readChunk`, so assembly never holds the whole paper's PCM in memory —
+ * only the current chunk plus the encoded AAC output.
  */
 import { createAacEncoder, EncodingUnsupported } from "./encode.js";
 import { buildM4B } from "./muxer.js";
@@ -15,9 +19,11 @@ export const SECTION_PAUSE_SECONDS = 1.5;
 export const AAC_BITRATE = 64_000;
 
 /**
- * @typedef {Object} AudioSection
+ * @typedef {Object} AudioSectionSource
  * @property {string} title chapter title (section label or heading)
- * @property {ArrayBuffer[]} pcmChunks headerless int16 mono PCM buffers
+ * @property {number} chunkCount number of stored chunks for this section
+ * @property {(index: number) => Promise<ArrayBuffer | null>} readChunk
+ *   headerless int16 mono PCM, or null when the checkpoint is missing
  */
 
 /**
@@ -34,7 +40,7 @@ export const AAC_BITRATE = 64_000;
 /**
  * Assemble a full audiobook (one chapter per section).
  *
- * @param {AudioSection[]} sections
+ * @param {AudioSectionSource[]} sections
  * @param {AssembleOptions} options
  * @returns {Promise<{ blob: Blob, durationSeconds: number, chapters: { title: string, startSeconds: number }[] }>}
  */
@@ -45,7 +51,7 @@ export async function assembleAudiobook(sections, options) {
 /**
  * Assemble a single-section file without chapters.
  *
- * @param {AudioSection} section
+ * @param {AudioSectionSource} section
  * @param {AssembleOptions} options
  * @returns {Promise<{ blob: Blob, durationSeconds: number }>}
  */
@@ -55,7 +61,7 @@ export async function assembleSectionAudio(section, options) {
 }
 
 /**
- * @param {AudioSection[]} sections
+ * @param {AudioSectionSource[]} sections
  * @param {AssembleOptions & { chapters: boolean }} options
  * @returns {Promise<{ blob: Blob, durationSeconds: number, chapters: { title: string, startSeconds: number }[] }>}
  */
@@ -70,84 +76,84 @@ async function assemble(sections, options) {
     encoderFactory = createAacEncoder,
   } = options;
 
-  const usable = (sections ?? []).filter((section) =>
-    (section?.pcmChunks ?? []).some((chunk) => chunk.byteLength > 0),
+  const usable = (sections ?? []).filter(
+    (section) => (section?.chunkCount ?? 0) > 0,
   );
 
   if (usable.length === 0) {
     throw new Error("No audio to assemble.");
   }
 
-  const gapSamples = Math.max(
-    0,
-    Math.round(gapSeconds * sampleRate),
-  );
+  const gapSamples = Math.max(0, Math.round(gapSeconds * sampleRate));
   const silence = gapSamples > 0 ? new Int16Array(gapSamples).buffer : null;
+
+  const totalPieces = usable.reduce(
+    (sum, section) =>
+      sum +
+      section.chunkCount +
+      (silence !== null && section !== usable[0] ? 1 : 0),
+    0,
+  );
 
   /** @type {{ title: string, startSample: number }[]} */
   const chapters = [];
   /** @type {{ title: string, startSeconds: number }[]} */
   const chapterMarks = [];
   let sampleCursor = 0;
+  let done = 0;
 
   const encoder = await encoderFactory({ sampleRate, bitrate });
 
-  try {
-    /** @type {{ data: Uint8Array, durationSamples: number }[]} */
-    const frames = [];
+  const pushPcm = (pcm) => {
+    if (!pcm || pcm.byteLength === 0) return;
 
-    const totalPieces = usable.reduce(
-      (sum, section) =>
-        sum + section.pcmChunks.length + (silence && section !== usable[0] ? 1 : 0),
-      0,
-    );
-    let done = 0;
+    encoder.push(pcm);
+    sampleCursor += pcm.byteLength / 2;
+  };
 
-    for (const [sectionIndex, section] of usable.entries()) {
-      if (silence && sectionIndex > 0) {
-        encoder.push(silence);
-        sampleCursor += gapSamples;
-        done += 1;
-        onProgress({ done, total: totalPieces });
-      }
-
-      chapters.push({
-        title: section.title,
-        startSample: sampleCursor,
-      });
-      chapterMarks.push({
-        title: section.title,
-        startSeconds: sampleCursor / sampleRate,
-      });
-
-      for (const pcm of section.pcmChunks) {
-        if (pcm.byteLength === 0) continue;
-
-        encoder.push(pcm);
-        sampleCursor += pcm.byteLength / 2;
-        done += 1;
-        onProgress({ done, total: totalPieces });
-      }
+  for (const [sectionIndex, section] of usable.entries()) {
+    if (silence !== null && sectionIndex > 0) {
+      pushPcm(silence);
+      done += 1;
+      onProgress({ done, total: totalPieces });
     }
 
-    const encoded = await encoder.flush();
-    frames.push(...encoded.frames);
-
-    const blob = buildM4B({
-      sampleRate,
-      frames,
-      chapters: options.chapters ? chapters : [],
-      asc: encoded.asc,
-      metadata: { title, author },
-      bitrate,
+    chapters.push({ title: section.title, startSample: sampleCursor });
+    chapterMarks.push({
+      title: section.title,
+      startSeconds: sampleCursor / sampleRate,
     });
 
-    const durationSeconds =
-      encoded.frames.reduce((sum, frame) => sum + frame.durationSamples, 0) /
-      sampleRate;
+    for (let index = 0; index < section.chunkCount; index += 1) {
+      const pcm = await section.readChunk(index);
 
-    return { blob, durationSeconds, chapters: chapterMarks };
-  } finally {
-    // The encoder closes itself on flush; nothing to clean up here.
+      if (!pcm) {
+        throw Object.assign(
+          new Error("A saved audio chunk is missing from this browser."),
+          { code: "checkpoint_missing" },
+        );
+      }
+
+      pushPcm(pcm);
+      done += 1;
+      onProgress({ done, total: totalPieces });
+    }
   }
+
+  const encoded = await encoder.flush();
+
+  const blob = buildM4B({
+    sampleRate,
+    frames: encoded.frames,
+    chapters: options.chapters ? chapters : [],
+    asc: encoded.asc,
+    metadata: { title, author },
+    bitrate,
+  });
+
+  const durationSeconds =
+    encoded.frames.reduce((sum, frame) => sum + frame.durationSamples, 0) /
+    sampleRate;
+
+  return { blob, durationSeconds, chapters: chapterMarks };
 }
