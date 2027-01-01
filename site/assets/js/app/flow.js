@@ -3,6 +3,7 @@ import { ApiError, extractDocument } from "./api.js";
 import {
   SynthesisAbort,
   SynthesisFailure,
+  documentTextSignature,
   runSynthesis,
 } from "./synthesis/controller.js";
 import {
@@ -41,6 +42,7 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {number} seconds
  * @property {string} sectionTitle
  * @property {"nano"|"pico"} variant
+ * @property {string | null} textSignature signature of the text this audio was made from
  *
  * @typedef {Object} ExportState
  * @property {boolean} active
@@ -77,6 +79,7 @@ function synthesisState(state) {
     seconds: state?.seconds ?? 0,
     sectionTitle: state?.sectionTitle ?? "",
     variant: state?.variant ?? "nano",
+    textSignature: state?.textSignature ?? null,
   };
 }
 
@@ -358,6 +361,7 @@ export function createActions(store, options = {}) {
         seconds: 0,
         sectionTitle: "",
         variant,
+        textSignature: documentTextSignature(document),
       },
       error: null,
       notice: null,
@@ -397,6 +401,9 @@ export function createActions(store, options = {}) {
           seconds: result.seconds,
           sectionTitle: "",
           variant: result.variant ?? variant,
+          // The run start stored the signature of the text it converted;
+          // edits since then mark the audio stale on the review view.
+          textSignature: store.get().synthesis.textSignature,
         },
         audioOpen: true,
         audioUrl,
@@ -1036,9 +1043,9 @@ export function createActions(store, options = {}) {
         upload: { file: null, active: false, progress: 0, analyzing: false },
         synthesis: synthesisState(
           synth?.status === "done"
-            ? { status: "done", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant }
+            ? { status: "done", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant, textSignature: synth.textSignature }
             : synth?.status === "in_progress"
-              ? { status: "paused", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant }
+              ? { status: "paused", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant, textSignature: synth.textSignature }
               : null,
         ),
         audioOpen: false,

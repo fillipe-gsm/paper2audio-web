@@ -2,7 +2,10 @@ import { el } from "../dom.js";
 import { feedbackUrl } from "../feedback-link.js";
 import { formatDuration, formatMinutes, kindLabel } from "../format.js";
 import { icon } from "../icons.js";
-import { nonLatinShare } from "../synthesis/controller.js";
+import {
+  documentTextSignature,
+  nonLatinShare,
+} from "../synthesis/controller.js";
 import { stepper } from "./stepper.js";
 
 /**
@@ -18,6 +21,11 @@ function convertCard(state, document) {
   const unsupported = nonLatinShare(document) > 0.3;
   const synthesizable = (document.sections ?? []).some((section) =>
     (section.chunk_texts ?? []).some((text) => text && text.trim()),
+  );
+  // The audio was made from the text as it was when the run started; edits
+  // since then make it stale. Re-converting reuses untouched paragraphs.
+  const stale = Boolean(
+    synthesis.textSignature && synthesis.textSignature !== documentTextSignature(document),
   );
 
   return el(
@@ -60,19 +68,42 @@ function convertCard(state, document) {
     !unsupported && !synthesizable
       ? el("p", { class: "small muted" }, "No readable text was detected in this PDF.")
       : null,
+    stale && (synthesis.status === "done" || synthesis.status === "paused")
+      ? el(
+          "p",
+          { class: "small muted", "data-testid": "stale-audio-note" },
+          "The text was edited after this audio was made. Re-converting reuses the paragraphs you did not touch.",
+        )
+      : null,
     el(
       "div",
       { class: "card-actions" },
-      synthesis.status === "done"
+      synthesis.status === "done" && stale
         ? el(
             "button",
             {
               class: "button button--primary",
               type: "button",
+              "data-action": "convert",
+            },
+            icon("volume"),
+            "Re-convert edited sections",
+          )
+        : null,
+      synthesis.status === "done"
+        ? el(
+            "button",
+            {
+              class: stale
+                ? "button button--ghost"
+                : "button button--primary",
+              type: "button",
               "data-action": "open-audio",
             },
             icon("headphones"),
-            `Open audio (${formatDuration(synthesis.seconds)})`,
+            stale
+              ? `Open previous audio (${formatDuration(synthesis.seconds)})`
+              : `Open audio (${formatDuration(synthesis.seconds)})`,
           )
         : null,
       synthesis.status !== "done"
