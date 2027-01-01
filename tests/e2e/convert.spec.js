@@ -106,9 +106,8 @@ test("downloads the assembled audiobook as a chaptered M4B", async ({
   browserName,
 }) => {
   test.setTimeout(120_000);
-  // Unbranded CI browsers have no WebCodecs AudioEncoder (AAC encoding is
-  // proprietary); the fake stand-in exercises the M4B path there.
-  await page.addInitScript({ path: "tests/support/fake-audio-encoder.js" });
+  // This exercises the real encoding path in every browser: browsers with
+  // WebCodecs AAC use it, the rest fall back to the vendored FDK wasm.
   const twoSections = document([
     "The micro-paper argues that small, citable research ideas deserve better tooling.",
   ]);

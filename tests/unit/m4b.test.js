@@ -12,6 +12,10 @@ import {
   assembleSectionAudio,
   assembleAudiobook,
 } from "../../site/assets/js/app/synthesis/m4b/assemble.js";
+import {
+  createAacEncoder,
+  stripAdts,
+} from "../../site/assets/js/app/synthesis/m4b/encode.js";
 import { buildM4B, runLength } from "../../site/assets/js/app/synthesis/m4b/muxer.js";
 
 if (!globalThis.Blob) globalThis.Blob = /** @type {any} */ (NodeBlob);
@@ -375,4 +379,95 @@ describe("muxed output parses with mediabunny", () => {
     expect(track?.codec).toBe("aac");
     expect(track?.sampleRate).toBe(24000);
   });
+});
+
+describe("adts stripping", () => {
+  function adtsFrame(payload, { crc = false } = {}) {
+    const headerSize = crc ? 9 : 7;
+    const length = headerSize + payload.length;
+    const bytes = new Uint8Array(length);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, 0xfff0 | (crc ? 0 : 1)); // syncword + protection bit
+    bytes[1] = (bytes[1] & 0xf0) | (crc ? 0 : 1);
+    bytes[3] = (length >> 11) & 0x03;
+    bytes[4] = (length >> 3) & 0xff;
+    bytes[5] = ((length & 0x07) << 5) | 0x01; // one data block
+    bytes.set(payload, headerSize);
+    return bytes;
+  }
+
+  it("splits concatenated frames and drops headers", () => {
+    const a = adtsFrame(new Uint8Array([1, 2, 3]));
+    const b = adtsFrame(new Uint8Array([4, 5]), { crc: true });
+    const stream = new Uint8Array([...a, ...b]);
+
+    const frames = stripAdts(stream);
+    expect(frames).toHaveLength(2);
+    expect([...frames[0]]).toEqual([1, 2, 3]);
+    expect([...frames[1]]).toEqual([4, 5]);
+  });
+
+  it("rejects garbage", () => {
+    expect(() => stripAdts(new Uint8Array(64).fill(1))).toThrow(/ADTS/);
+  });
+
+  it("rejects truncated frames", () => {
+    const frame = adtsFrame(new Uint8Array(64).fill(9));
+    expect(() => stripAdts(frame.slice(0, 10))).toThrow(/Truncated/);
+  });
+});
+
+describe("aac encoder (real FDK wasm fallback)", () => {
+  it("encodes a real sine wave into decodable AAC frames", async () => {
+    const sampleRate = 24000;
+    const seconds = 1;
+    const samples = sampleRate * seconds;
+    const pcm = new Int16Array(samples);
+    for (let i = 0; i < samples; i += 1) {
+      pcm[i] = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 8000);
+    }
+
+    const encoder = await createAacEncoder({ sampleRate, bitrate: 64_000 });
+    encoder.push(pcm.buffer);
+    const encoded = await encoder.flush();
+
+    // ~1 s of audio in 1024-sample frames; FDK's flush adds its encoder
+    // delay (~2048 priming samples) to the output, hence the slack.
+    const totalSamples = encoded.frames.reduce(
+      (sum, frame) => sum + frame.durationSamples,
+      0,
+    );
+    expect(totalSamples / sampleRate).toBeGreaterThan(seconds);
+    expect(totalSamples / sampleRate).toBeLessThan(seconds + 0.2);
+    expect(encoded.asc).toEqual(new Uint8Array([0x13, 0x08]));
+
+    const blob = buildM4B({
+      sampleRate,
+      frames: encoded.frames,
+      chapters: [{ title: "Tone", startSample: 0 }],
+      asc: encoded.asc,
+      metadata: { title: "Sine", author: "FDK" },
+      bitrate: 64_000,
+    });
+
+    const { Input, ALL_FORMATS, BufferSource, EncodedPacketSink } =
+      await import("mediabunny");
+    const input = new Input({
+      source: new BufferSource(await blob.arrayBuffer()),
+      formats: ALL_FORMATS,
+    });
+    const track = await input.getPrimaryAudioTrack();
+    expect(track?.codec).toBe("aac");
+    expect(track?.sampleRate).toBe(24000);
+
+    // The stream parses: mediabunny reads every packet back. (Packet-level
+    // durations are not populated by this read path.)
+    const sink = new EncodedPacketSink(track);
+    let packetCount = 0;
+    for await (const packet of sink.packets()) {
+      expect(packet.data.length).toBeGreaterThan(0);
+      packetCount += 1;
+    }
+    expect(packetCount).toBeGreaterThan(10);
+  }, 30_000);
 });
