@@ -4,6 +4,7 @@ import {
   SynthesisAbort,
   SynthesisFailure,
   documentIsSynthesizable,
+  documentTextSignature,
   flattenChunks,
   nonLatinShare,
   runSynthesis,
@@ -59,6 +60,20 @@ function memoryStore() {
       return [...chunks.values()]
         .filter((row) => row.documentId === documentId)
         .sort((a, b) => a.index - b.index);
+    },
+    async getAudioChunkMeta(documentId, index) {
+      const row = [...chunks.values()].find(
+        (candidate) =>
+          candidate.documentId === documentId && candidate.index === index,
+      );
+      if (!row) return null;
+
+      return {
+        index: row.index,
+        text: row.text,
+        variant: row.variant,
+        seconds: row.seconds ?? 0,
+      };
     },
     async completedChunkCount(documentId, totalChunks) {
       let count = 0;
@@ -193,17 +208,22 @@ describe("synthesis run", () => {
       completedChunks: 2,
       sampleRate: 24000,
       seconds: 4 / 24000,
+      textSignature: "tabsent",
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
     await store.putAudioChunk({
       documentId: "doc-1",
       index: 0,
+      text: "First spoken chunk.",
+      variant: "pico",
       pcm: new Int16Array([7, 7]).buffer,
       seconds: 2 / 24000,
     });
     await store.putAudioChunk({
       documentId: "doc-1",
       index: 1,
+      text: "Second spoken chunk.",
+      variant: "pico",
       pcm: new Int16Array([7, 7]).buffer,
       seconds: 2 / 24000,
     });
@@ -359,5 +379,135 @@ describe("synthesis run", () => {
       ),
     ).rejects.toBeInstanceOf(SynthesisFailure);
     expect(called).toBe(false);
+  });
+});
+
+describe("text signature", () => {
+  it("changes when chunk texts change and is stable otherwise", () => {
+    const before = documentTextSignature(document());
+    expect(documentTextSignature(document())).toBe(before);
+    expect(
+      documentTextSignature(
+        document({
+          sections: [{ label: "Abstract", chunk_texts: ["Edited text."] }],
+        }),
+      ),
+    ).not.toBe(before);
+  });
+});
+
+describe("editing and re-conversion", () => {
+  /** Run synthesis once and return { engine, store }. */
+  async function firstRun() {
+    const engine = fakeEngine();
+    const store = memoryStore();
+    await runSynthesis(
+      { document: document(), documentId: "doc-1", variant: "nano" },
+      {
+        signal: new AbortController().signal,
+        engineFactory: () => engine,
+        store,
+      },
+    );
+    return { engine, store };
+  }
+
+  it("reuses a finished run when nothing changed, without loading the engine", async () => {
+    const { store } = await firstRun();
+    let engineLoads = 0;
+
+    const result = await runSynthesis(
+      { document: document(), documentId: "doc-1", variant: "nano" },
+      {
+        signal: new AbortController().signal,
+        engineFactory: () => {
+          engineLoads += 1;
+          return fakeEngine();
+        },
+        store,
+      },
+    );
+
+    expect(engineLoads).toBe(0);
+    expect(result.totalChunks).toBe(4);
+    expect(result.seconds).toBeCloseTo(8 / 24000);
+    expect(result.variant).toBe("nano");
+  });
+
+  it("re-synthesizes only the chunks whose text changed", async () => {
+    const { store } = await firstRun();
+    const edited = document();
+    edited.sections[0].chunk_texts[1] = "Second chunk, edited.";
+
+    const engine = fakeEngine();
+    const result = await runSynthesis(
+      { document: edited, documentId: "doc-1", variant: "nano" },
+      {
+        signal: new AbortController().signal,
+        engineFactory: () => engine,
+        store,
+      },
+    );
+
+    expect(engine.texts).toEqual(["Second chunk, edited."]);
+    expect(result.totalChunks).toBe(4);
+    expect(result.wav.size).toBe(44 + 4 * 4);
+    expect((await store.getSynthesisState("doc-1"))?.status).toBe("done");
+  });
+
+  it("re-synthesizes everything when the engine variant changes", async () => {
+    const { store } = await firstRun();
+
+    const engine = fakeEngine("pico");
+    await runSynthesis(
+      { document: document(), documentId: "doc-1", variant: "pico" },
+      {
+        signal: new AbortController().signal,
+        engineFactory: () => engine,
+        store,
+      },
+    );
+
+    expect(engine.texts).toHaveLength(4);
+    expect(
+      (await store.getAudioChunkMeta("doc-1", 0))?.variant,
+    ).toBe("pico");
+  });
+
+  it("keeps valid chunks when a paused run resumes with edited text", async () => {
+    const { engine: firstEngine, store } = await firstRun();
+    // Pause: pretend the run stopped after the first two chunks.
+    await store.putSynthesisState({
+      documentId: "doc-1",
+      status: "in_progress",
+      engine: firstEngine.engine,
+      variant: "nano",
+      weights: "int4",
+      voice: "en-us-calm",
+      totalChunks: 4,
+      completedChunks: 4,
+      sampleRate: 24000,
+      seconds: 8 / 24000,
+      textSignature: documentTextSignature(document()),
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const edited = document();
+    edited.sections[1].chunk_texts[2] = "Fourth chunk, edited.";
+
+    const engine = fakeEngine();
+    await runSynthesis(
+      { document: edited, documentId: "doc-1", variant: "pico" },
+      {
+        signal: new AbortController().signal,
+        engineFactory: () => engine,
+        store,
+      },
+    );
+
+    // The paused run's variant (nano) is kept for the resume, so only the
+    // edited chunk is invalid; everything else stays.
+    expect(engine.texts).toEqual(["Fourth chunk, edited."]);
+    expect((await store.getAudioChunkMeta("doc-1", 0))?.variant).toBe("nano");
   });
 });

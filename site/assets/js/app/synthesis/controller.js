@@ -109,6 +109,27 @@ export function documentIsSynthesizable(document) {
 }
 
 /**
+ * A cheap rolling signature over the flattened chunk texts. The synthesis
+ * state stores the signature it was made from; the review view compares it
+ * against the document's current signature to flag stale audio, and a run
+ * whose signature matches the stored one can skip the engine entirely.
+ *
+ * @param {any} document
+ * @returns {string}
+ */
+export function documentTextSignature(document) {
+  const text = flattenChunks(document)
+    .map((chunk) => chunk.text)
+    .join("\u0000");
+
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (((hash << 5) + hash) ^ text.charCodeAt(i)) >>> 0;
+  }
+  return `t${hash.toString(16)}`;
+}
+
+/**
  * @param {{
  *   document: any,
  *   documentId: string,
@@ -148,9 +169,89 @@ export async function runSynthesis(conversion, options) {
   }
 
   const chunks = flattenChunks(document);
+  const signature = documentTextSignature(document);
   const prior = await store.getSynthesisState(documentId);
-  const resumable =
-    prior?.status === "in_progress" && prior?.totalChunks === chunks.length;
+  const shapeMatches =
+    prior != null && prior.totalChunks === chunks.length;
+
+  // A paused run keeps the engine variant it started with; anything else
+  // (fresh run, or re-running after an edit) uses the variant chosen now.
+  const resumable = prior?.status === "in_progress" && shapeMatches;
+  const variant = resumable
+    ? /** @type {"nano" | "pico"} */ (prior.variant)
+    : (conversion.variant ?? "nano");
+
+  /**
+   * A stored checkpoint is reusable only when it was made for the same text
+   * (edits invalidate it) with the same engine variant (voices must not
+   * mix). This is what makes re-converting after an edit skip unchanged
+   * paragraphs instead of starting over.
+   *
+   * @param {{ index: number, text?: string, variant?: string, seconds?: number } | null} meta
+   * @param {number} index
+   * @returns {boolean}
+   */
+  function checkpointIsCurrent(meta, index) {
+    return (
+      meta != null &&
+      meta.index === index &&
+      meta.text === chunks[index].text &&
+      meta.variant === variant &&
+      (meta.seconds ?? 0) > 0
+    );
+  }
+
+  // If a finished run matches the document exactly, there is nothing to
+  // synthesize: assemble straight from the checkpoints without loading the
+  // ~13 MB engine again (e.g. converting again after a page reload).
+  if (
+    prior?.status === "done" &&
+    shapeMatches &&
+    prior.textSignature === signature
+  ) {
+    /** @type {boolean[]} */
+    const reusable = [];
+    for (let i = 0; i < chunks.length; i += 1) {
+      reusable.push(
+        checkpointIsCurrent(await store.getAudioChunkMeta(documentId, i), i),
+      );
+    }
+
+    if (reusable.every(Boolean)) {
+      const rows = await store.listAudioChunks(documentId);
+      const sampleRate = /** @type {number} */ (prior.sampleRate);
+      const parts = rows.map((row) => row.pcm);
+      const wav = wavBlobFromPcmParts(parts, sampleRate);
+      const seconds = rows.reduce(
+        (sum, row) => sum + (row.seconds ?? 0),
+        0,
+      );
+
+      await store.putSynthesisState({
+        documentId,
+        engine: prior.engine,
+        variant: prior.variant,
+        weights: prior.weights,
+        voice: prior.voice,
+        totalChunks: chunks.length,
+        sampleRate,
+        textSignature: signature,
+        status: "done",
+        completedChunks: chunks.length,
+        seconds,
+      });
+
+      return {
+        wav,
+        seconds,
+        sampleRate,
+        engine: prior.engine,
+        variant: prior.variant,
+        voice: prior.voice || undefined,
+        totalChunks: chunks.length,
+      };
+    }
+  }
 
   onProgress({
     phase: "loading",
@@ -163,7 +264,7 @@ export async function runSynthesis(conversion, options) {
   try {
     engine = await engineFactory({
       // A resumed run finishes in the engine it started with.
-      variant: resumable ? prior.variant : conversion.variant,
+      variant,
       weights: resumable ? /** @type {"int4" | "int8"} */ (prior.weights) : "int4",
     });
   } catch (error) {
@@ -186,15 +287,17 @@ export async function runSynthesis(conversion, options) {
     voice: engine.voice ?? "",
     totalChunks: chunks.length,
     sampleRate: engine.sampleRate,
+    textSignature: signature,
   };
 
-  let completed = resumable
-    ? await store.completedChunkCount(documentId, chunks.length)
-    : 0;
+  if (!shapeMatches) {
+    // A partial run from a different shape cannot be reused; drop it.
+    await store.deleteAudioChunks(documentId);
+  }
 
   if (!resumable) {
-    // A stale partial run from a different shape cannot be resumed; drop it.
-    await store.deleteAudioChunks(documentId);
+    // Record the run up front so a refresh or crash mid-chunk still leaves
+    // a resumable state (the per-chunk walk updates it as it goes).
     await store.putSynthesisState({
       ...base,
       status: "in_progress",
@@ -204,14 +307,30 @@ export async function runSynthesis(conversion, options) {
   }
 
   try {
-    let secondsSoFar = resumable && prior ? prior.seconds : 0;
+    let secondsSoFar = 0;
+    let completed = 0;
 
-    for (let i = completed; i < chunks.length; i += 1) {
+    for (let i = 0; i < chunks.length; i += 1) {
       throwIfAborted(signal);
       const chunk = chunks[i];
+
+      const stored = await store.getAudioChunkMeta(documentId, i);
+      if (checkpointIsCurrent(stored, i)) {
+        // Unchanged since the last run: skip synthesis for this chunk.
+        secondsSoFar += /** @type {number} */ (stored.seconds);
+        completed += 1;
+        onProgress({
+          phase: "synthesizing",
+          completed,
+          total: chunks.length,
+          sectionTitle: chunk.sectionTitle,
+        });
+        continue;
+      }
+
       onProgress({
         phase: "synthesizing",
-        completed: i,
+        completed,
         total: chunks.length,
         sectionTitle: chunk.sectionTitle,
       });
@@ -222,11 +341,13 @@ export async function runSynthesis(conversion, options) {
       await store.putAudioChunk({
         documentId,
         index: i,
+        text: chunk.text,
+        variant,
         pcm: toInt16Pcm(audio),
         seconds: audio.length / engine.sampleRate,
       });
       secondsSoFar += audio.length / engine.sampleRate;
-      completed = i + 1;
+      completed += 1;
 
       await store.putSynthesisState({
         ...base,
