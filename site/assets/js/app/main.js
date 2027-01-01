@@ -2,6 +2,7 @@ import { createActions, initialState, viewOf } from "./flow.js";
 import { createStore } from "./state.js";
 import { el, focusSoon, qs, qsa } from "./dom.js";
 import { icon } from "./icons.js";
+import { renderAdSlot } from "./components/ads.js";
 import { renderHeader } from "./components/header.js";
 import { renderUpload } from "./components/upload.js";
 import { renderPaper } from "./components/paper.js";
@@ -258,7 +259,8 @@ function renderMainView(state) {
     return el("div", { class: "main-stack" }, renderPaper(state));
   }
   if (view === "convert") {
-    return el("div", { class: "main-stack" }, renderConvert(state));
+    // The single ad slot lives on the conversion/wait screen only.
+    return el("div", { class: "main-stack" }, renderConvert(state), renderAdSlot());
   }
   if (view === "audio") {
     return el("div", { class: "main-stack" }, renderAudio(state));

@@ -14,6 +14,9 @@
 //                         same-origin default (see app/config.js).
 //   TURNSTILE_SITE_KEY  - Turnstile widget site key; unset keeps the widget
 //                         unrendered and extraction token-less (local/dev).
+//   ETHICALADS_ID       - EthicalAds publisher id; unset keeps the ad slot
+//                         as a house placeholder (no third-party script).
+//   CARBONADS_ID        - Carbon Ads placement id; same fallback as above.
 //
 // All are no-ops when unset: the deploy output is then an untouched copy
 // of the source tree.
@@ -70,11 +73,13 @@ const turnstileKey = requireSafe(
   "TURNSTILE_SITE_KEY",
   process.env.TURNSTILE_SITE_KEY,
 );
+const ethicaladsId = requireSafe("ETHICALADS_ID", process.env.ETHICALADS_ID);
+const carbonadsId = requireSafe("CARBONADS_ID", process.env.CARBONADS_ID);
 
 rmSync(DIST, { force: true, recursive: true });
 cpSync(SRC, DIST, { recursive: true });
 
-if (umamiId || apiBase || turnstileKey) {
+if (umamiId || apiBase || turnstileKey || ethicaladsId || carbonadsId) {
   let touched = 0;
   for (const file of htmlFiles(DIST)) {
     const original = readFileSync(file, "utf8");
@@ -84,11 +89,16 @@ if (umamiId || apiBase || turnstileKey) {
       html = html.replaceAll("__UMAMI_WEBSITE_ID__", umamiId);
     }
 
-    if (apiBase || turnstileKey) {
+    if (apiBase || turnstileKey || ethicaladsId || carbonadsId) {
       /** @type {Record<string, string>} */
       const values = {};
       if (apiBase) values.apiBase = apiBase;
       if (turnstileKey) values.turnstileSiteKey = turnstileKey;
+      if (ethicaladsId || carbonadsId) {
+        values.ads = {};
+        if (ethicaladsId) values.ads.ethicaladsId = ethicaladsId;
+        if (carbonadsId) values.ads.carbonadsId = carbonadsId;
+      }
       const config = `<script>window.__PTA_CONFIG__ = ${JSON.stringify(values)};</script>`;
       if (!html.includes("__PTA_CONFIG__")) {
         html = html.replace("</head>", `  ${config}\n  </head>`);
@@ -108,5 +118,7 @@ if (umamiId || apiBase || turnstileKey) {
 console.log(
   `build.mjs: umami=${umamiId ? "injected" : "disabled"}, ` +
     `apiBase=${apiBase ? "injected" : "same-origin"}, ` +
-    `turnstile=${turnstileKey ? "injected" : "off"}`,
+    `turnstile=${turnstileKey ? "injected" : "off"}, ` +
+    `ads=${ethicaladsId ? "ethicalads" : ""}${carbonadsId ? " carbonads" : ""}` +
+      `${ethicaladsId || carbonadsId ? "" : " off"}`,
 );

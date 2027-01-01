@@ -684,6 +684,28 @@
   color: var(--danger);
 }
 
+/* The single ad slot (conversion wait screen). */
+
+.ad-slot {
+  margin-block-start: var(--space-4);
+  padding: var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.ad-slot__house {
+  margin: 0;
+}
+
+.ad-slot__unit {
+  min-block-size: 2rem;
+}
+
+.ad-slot__unit > div {
+  margin-inline: auto;
+}
+
 .options-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
