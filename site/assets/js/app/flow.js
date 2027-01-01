@@ -3,6 +3,7 @@ import { ApiError, extractDocument } from "./api.js";
 import {
   SynthesisAbort,
   SynthesisFailure,
+  documentTextSignature,
   runSynthesis,
 } from "./synthesis/controller.js";
 import {
@@ -41,6 +42,7 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {number} seconds
  * @property {string} sectionTitle
  * @property {"nano"|"pico"} variant
+ * @property {string | null} textSignature signature of the text this audio was made from
  *
  * @typedef {Object} ExportState
  * @property {boolean} active
@@ -61,6 +63,8 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {any[]} history
  * @property {boolean} historyAvailable
  * @property {boolean} historyOpen
+ * @property {number} documentEdits bumped on structural edits so the view re-renders
+ * @property {number[]} expandedSections which section editors are open
  */
 
 /**
@@ -75,6 +79,7 @@ function synthesisState(state) {
     seconds: state?.seconds ?? 0,
     sectionTitle: state?.sectionTitle ?? "",
     variant: state?.variant ?? "nano",
+    textSignature: state?.textSignature ?? null,
   };
 }
 
@@ -93,6 +98,8 @@ export function initialState() {
     history: [],
     historyAvailable: true,
     historyOpen: false,
+    documentEdits: 0,
+    expandedSections: [],
   };
 }
 
@@ -342,6 +349,10 @@ export function createActions(store, options = {}) {
     synthesisController = new AbortController();
     const controller = synthesisController;
 
+    // Unsaved edits live in the in-memory document already; make sure they
+    // reach IndexedDB before the run starts.
+    flushEditPersist();
+
     set({
       synthesis: {
         status: "loading",
@@ -350,6 +361,7 @@ export function createActions(store, options = {}) {
         seconds: 0,
         sectionTitle: "",
         variant,
+        textSignature: documentTextSignature(document),
       },
       error: null,
       notice: null,
@@ -389,6 +401,9 @@ export function createActions(store, options = {}) {
           seconds: result.seconds,
           sectionTitle: "",
           variant: result.variant ?? variant,
+          // The run start stored the signature of the text it converted;
+          // edits since then mark the audio stale on the review view.
+          textSignature: store.get().synthesis.textSignature,
         },
         audioOpen: true,
         audioUrl,
@@ -501,6 +516,102 @@ export function createActions(store, options = {}) {
     }
   }
 
+  /** Timer id of the debounced edit persist (single active document). */
+  let editPersistTimer = 0;
+
+  /** @type {{ documentId: string, document: any } | null} */
+  let editPersistDocument = null;
+
+  const CHARS_PER_SECOND = 15.0;
+
+  /**
+   * Re-estimate section and document durations after an edit, matching the
+   * extraction service's chars-per-second model (1 decimal place).
+   *
+   * @param {any} document
+   */
+  function recomputeEstimates(document) {
+    let totalChars = 0;
+
+    for (const section of document.sections ?? []) {
+      const chars = (section.chunk_texts ?? []).join("").length;
+      totalChars += chars;
+      section.estimated_minutes =
+        Math.round((chars / CHARS_PER_SECOND / 60) * 10) / 10;
+    }
+
+    document.estimated_minutes =
+      Math.round((totalChars / CHARS_PER_SECOND / 60) * 10) / 10;
+  }
+
+  /**
+   * Apply a mutation to the active document. The store update is silent for
+   * the main view (its render key does not cover document contents), so a
+   * textarea keeps focus while typing; structural edits bump documentEdits
+   * to re-render.
+   *
+   * @param {(document: any) => void} mutate
+   * @param {{ rekey?: boolean }} [options]
+   */
+  function editDocument(mutate, options = {}) {
+    const state = store.get();
+    const document = state.document;
+    if (!document) return;
+
+    const next = structuredClone(document);
+    mutate(next);
+    recomputeEstimates(next);
+    set({
+      document: next,
+      documentEdits: options.rekey
+        ? (state.documentEdits ?? 0) + 1
+        : state.documentEdits,
+    });
+    scheduleEditPersist(next);
+  }
+
+  /**
+   * @param {any} document
+   */
+  function scheduleEditPersist(document) {
+    const documentId = store.get().documentId;
+    if (!documentId) return;
+    editPersistDocument = { documentId, document };
+    clearTimeout(editPersistTimer);
+    editPersistTimer = setTimeout(() => {
+      void persistDocumentEdits();
+    }, 600);
+  }
+
+  /** Cancel the debounce and write pending edits now (best effort). */
+  function flushEditPersist() {
+    clearTimeout(editPersistTimer);
+    editPersistTimer = 0;
+    void persistDocumentEdits();
+  }
+
+  async function persistDocumentEdits() {
+    const pending = editPersistDocument;
+    if (!pending) return;
+    // Only persist while the edited document is still the active one.
+    if (pending.documentId !== store.get().documentId) {
+      editPersistDocument = null;
+      return;
+    }
+    editPersistDocument = null;
+
+    try {
+      await storage.patchConversion(pending.documentId, {
+        document: pending.document,
+        title: pending.document.title || "Untitled paper",
+      });
+      await refreshHistory();
+    } catch {
+      // Best effort: the in-memory copy keeps working and the next edit
+      // retries the write.
+    }
+  }
+
   /** @type {Record<string, any>} */
   const actions = {
     async boot() {
@@ -509,6 +620,77 @@ export function createActions(store, options = {}) {
     },
 
     convert,
+
+    /**
+     * Re-render the review view with the current document (no mutation) —
+     * used after an edit blur so the convert card reflects stale audio and
+     * synthesizability without breaking clicks that triggered the blur.
+     */
+    refreshEdits() {
+      editDocument(() => {}, { rekey: true });
+    },
+
+    toggleSection(sectionIndex) {
+      const state = store.get();
+      const expanded = state.expandedSections ?? [];
+      set({
+        expandedSections: expanded.includes(sectionIndex)
+          ? expanded.filter((index) => index !== sectionIndex)
+          : [...expanded, sectionIndex],
+      });
+      // No re-render: the <details> toggles natively and the store only
+      // remembers the state for later re-renders.
+    },
+
+    /**
+     * @param {number} sectionIndex
+     * @param {string} text
+     * @param {{ rekey?: boolean }} [options]
+     */
+    editSectionTitle(sectionIndex, text, options) {
+      editDocument((document) => {
+        const section = document.sections?.[sectionIndex];
+        if (section) section.label = text;
+      }, options);
+    },
+
+    /**
+     * @param {number} sectionIndex
+     * @param {number} chunkIndex
+     * @param {string} text
+     * @param {{ rekey?: boolean }} [options]
+     */
+    editChunkText(sectionIndex, chunkIndex, text, options) {
+      editDocument((document) => {
+        const section = document.sections?.[sectionIndex];
+        const chunks = section?.chunk_texts;
+        if (chunks && chunkIndex < chunks.length) chunks[chunkIndex] = text;
+      }, options);
+    },
+
+    /**
+     * @param {number} sectionIndex
+     */
+    addChunk(sectionIndex) {
+      editDocument((document) => {
+        const section = document.sections?.[sectionIndex];
+        if (section) {
+          section.chunk_texts = [...(section.chunk_texts ?? []), ""];
+        }
+      }, { rekey: true });
+    },
+
+    /**
+     * @param {number} sectionIndex
+     * @param {number} chunkIndex
+     */
+    removeChunk(sectionIndex, chunkIndex) {
+      editDocument((document) => {
+        const section = document.sections?.[sectionIndex];
+        const chunks = section?.chunk_texts;
+        if (chunks && chunkIndex < chunks.length) chunks.splice(chunkIndex, 1);
+      }, { rekey: true });
+    },
 
     /**
      * @param {File | null} file
@@ -634,6 +816,8 @@ export function createActions(store, options = {}) {
           upload: { file: null, active: false, progress: 0, analyzing: false },
           error: null,
           notice: `Extracted ${document.sections.length} sections.`,
+          documentEdits: 0,
+          expandedSections: [],
         });
         announce("Extraction complete. Review the sections below.");
         track("extract-complete", {
@@ -669,6 +853,7 @@ export function createActions(store, options = {}) {
       synthesisController?.abort();
       synthesisController = null;
       releaseAudio();
+      flushEditPersist();
       set({
         document: null,
         documentId: null,
@@ -679,6 +864,8 @@ export function createActions(store, options = {}) {
         exporting: null,
         error: null,
         notice: null,
+        documentEdits: 0,
+        expandedSections: [],
       });
     },
 
@@ -843,6 +1030,7 @@ export function createActions(store, options = {}) {
 
       abortAll();
       releaseAudio();
+      flushEditPersist();
       let synth = null;
       try {
         synth = await storage.getSynthesisState(documentId);
@@ -855,9 +1043,9 @@ export function createActions(store, options = {}) {
         upload: { file: null, active: false, progress: 0, analyzing: false },
         synthesis: synthesisState(
           synth?.status === "done"
-            ? { status: "done", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant }
+            ? { status: "done", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant, textSignature: synth.textSignature }
             : synth?.status === "in_progress"
-              ? { status: "paused", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant }
+              ? { status: "paused", total: synth.totalChunks, completed: synth.completedChunks, seconds: synth.seconds, variant: synth.variant, textSignature: synth.textSignature }
               : null,
         ),
         audioOpen: false,
@@ -865,6 +1053,8 @@ export function createActions(store, options = {}) {
         historyOpen: false,
         error: null,
         notice: "Restored from this browser.",
+        documentEdits: 0,
+        expandedSections: [],
       });
       announce("Conversion restored.");
     },

@@ -214,3 +214,69 @@ test("pauses mid-conversion and resumes from the checkpoint", async ({
   ).toBeVisible({ timeout: 150_000 });
   await expect(page.getByTestId("audio-player")).toBeVisible();
 });
+
+test("edits the extracted text and reconverts the changed paragraph", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await installMockApi(page, {
+    document: document([
+      "The micro-paper argues that small, citable research ideas deserve better tooling.",
+      "We release our protocol, our baselines, and a checklist for reviewers.",
+    ]),
+  });
+  await page.goto("/app/");
+
+  await page.locator("#pdf-input").setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await page.getByRole("button", { name: "Extract text" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Review your paper" }),
+  ).toBeVisible();
+
+  // Expand the section editor and fix the first paragraph.
+  await page.getByText("1. Intro").click();
+  const paragraph = page.getByRole("textbox", {
+    name: "Paragraph 1 of section 1",
+  });
+  await expect(paragraph).toBeVisible();
+  await paragraph.fill(
+    "The micro-paper argues that small, citable research ideas deserve better tooling, not hype.",
+  );
+  await paragraph.blur();
+
+  await page.getByRole("button", { name: "Convert to audio" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your audiobook is ready" }),
+  ).toBeVisible({ timeout: 60_000 });
+
+  // Back to review, edit again: the audio is now stale and the convert card
+  // offers a re-run that reuses the untouched paragraph.
+  await page.getByRole("button", { name: "Back to review" }).click();
+  await expect(page.getByTestId("convert-card")).toBeVisible();
+
+  const secondEdit = page.getByRole("textbox", {
+    name: "Paragraph 1 of section 1",
+  });
+  // The section editor may still be expanded from before the conversion.
+  if (!(await secondEdit.isVisible())) {
+    await page.getByText("1. Intro").click();
+  }
+  await secondEdit.fill(
+    "The micro-paper argues that small, citable ideas deserve better tooling.",
+  );
+  await secondEdit.blur();
+
+  await expect(page.getByTestId("stale-audio-note")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open previous audio" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Re-convert edited sections" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your audiobook is ready" }),
+  ).toBeVisible({ timeout: 60_000 });
+});

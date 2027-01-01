@@ -29,12 +29,15 @@
  * @property {number} completedChunks
  * @property {number} sampleRate
  * @property {number} seconds
+ * @property {string} textSignature signature of the chunk texts at run start
  * @property {string} updatedAt
  *
  * @typedef {Object} AudioChunk
  * @property {string} id `${documentId}:${index}`
  * @property {string} documentId
  * @property {number} index
+ * @property {string} [text] the chunk text this audio was made from
+ * @property {string} [variant] engine variant this audio was made with
  * @property {ArrayBuffer} pcm int16 mono samples (headerless)
  * @property {number} seconds
  * @property {string} createdAt
@@ -323,6 +326,32 @@ export async function completedChunkCount(documentId, totalChunks) {
     count += 1;
   }
   return Math.min(count, Math.max(0, totalChunks));
+}
+
+/**
+ * A chunk's bookkeeping fields without its PCM payload — the cheap way to
+ * decide whether a stored checkpoint is still valid for the current text.
+ *
+ * @param {string} documentId
+ * @param {number} index
+ * @returns {Promise<{ index: number, text?: string, variant?: string, seconds: number } | null>}
+ */
+export async function getAudioChunkMeta(documentId, index) {
+  const db = await openDatabase();
+  const transaction = db.transaction(CHUNK_STORE, "readonly");
+  const row = await requestResult(
+    transaction.objectStore(CHUNK_STORE).get(`${documentId}:${index}`),
+  );
+  await transactionDone(transaction);
+
+  if (!row) return null;
+
+  return {
+    index: /** @type {any} */ (row).index,
+    text: /** @type {any} */ (row).text,
+    variant: /** @type {any} */ (row).variant,
+    seconds: /** @type {any} */ (row).seconds ?? 0,
+  };
 }
 
 /**

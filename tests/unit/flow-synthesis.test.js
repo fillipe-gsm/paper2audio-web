@@ -22,6 +22,7 @@ vi.mock("../../site/assets/js/app/synthesis/controller.js", () => ({
     }
   },
   runSynthesis: (...args) => runSynthesis(...args),
+  documentTextSignature: () => "t0",
 }));
 
 const { createActions, initialState, viewOf } = await import(
