@@ -23,6 +23,7 @@ const PATHS = {
     "M9 7V4h6v3",
   ],
   close: ["M6 6l12 12", "M18 6 6 18"],
+  plus: ["M12 5v14", "M5 12h14"],
   check: ["m5 12 4 4L19 6"],
   alert: [
     "M12 9v4",

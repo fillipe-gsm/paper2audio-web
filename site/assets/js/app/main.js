@@ -75,6 +75,9 @@ function mainKey(state) {
     state.exporting ? `${state.exporting.kind}:${state.exporting.done}/${state.exporting.total}` : "",
     state.error ? `${state.error.scope}:${state.error.code}` : "",
     state.notice ?? "",
+    // Structural document edits (add/remove paragraph) re-render the view;
+    // text edits update the store silently to keep the caret in place.
+    state.documentEdits ?? 0,
   ].join("|");
 }
 
@@ -480,6 +483,28 @@ async function handleClick(event) {
       await actions.convert();
       break;
 
+    case "toggle-section":
+      actions.toggleSection(Number(element.dataset.sectionIndex));
+      break;
+
+    case "add-chunk":
+      actions.addChunk(Number(element.dataset.sectionIndex));
+      break;
+
+    case "remove-chunk": {
+      const sectionIndex = Number(element.dataset.sectionIndex);
+      const chunkIndex = Number(element.dataset.chunkIndex);
+      const confirmed = await askConfirm({
+        title: "Remove this paragraph?",
+        message:
+          "The paragraph is removed from the document before conversion. If you already converted, re-converting updates the audio.",
+        confirmLabel: "Remove paragraph",
+        danger: true,
+      });
+      if (confirmed) actions.removeChunk(sectionIndex, chunkIndex);
+      break;
+    }
+
     case "pause-conversion":
       actions.pauseConversion();
       break;
@@ -595,10 +620,43 @@ function handleChange(event) {
   }
 }
 
+/**
+ * Live edits from the review view's section editors. Runs on every
+ * keystroke (input) and again on blur (change); the store update is silent
+ * for the main view, so the textarea keeps its caret while typing. A short
+ * while after the blur, the view re-renders (expanded sections stay open)
+ * to refresh the convert card's stale-audio note and button states — the
+ * delay keeps an edit-followed-by-click from landing on a replaced node.
+ *
+ * @param {Event} event
+ */
+function handleEditInput(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (!target.matches("[data-edit-input]")) return;
+
+  const sectionIndex = Number(target.dataset.sectionIndex);
+  const text = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+    ? target.value
+    : "";
+
+  if (target.dataset.editInput === "section-title") {
+    actions.editSectionTitle(sectionIndex, text);
+  } else if (target.dataset.editInput === "chunk-text") {
+    actions.editChunkText(sectionIndex, Number(target.dataset.chunkIndex), text);
+  }
+
+  if (event.type === "change") {
+    setTimeout(() => actions.refreshEdits(), 120);
+  }
+}
+
 document.addEventListener("click", (event) => {
   void handleClick(/** @type {MouseEvent} */ (event));
 });
 document.addEventListener("change", handleChange);
+document.addEventListener("change", handleEditInput);
+document.addEventListener("input", handleEditInput);
 
 document.addEventListener("submit", (event) => {
   const target = event.target;
