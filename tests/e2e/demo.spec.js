@@ -13,7 +13,6 @@ test("the landing page offers a no-signup audio sample", async ({
   });
 
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
 
   await expect(
     page.getByRole("heading", { level: 2, name: "Hear it for yourself." }),

@@ -2,7 +2,103 @@ import { el } from "../dom.js";
 import { feedbackUrl } from "../feedback-link.js";
 import { formatDuration, formatMinutes, kindLabel } from "../format.js";
 import { icon } from "../icons.js";
+import { nonLatinShare } from "../synthesis/controller.js";
 import { stepper } from "./stepper.js";
+
+/**
+ * The conversion CTA on the review view: variant choice, language guard, and
+ * the state strip for finished or paused runs.
+ *
+ * @param {any} state
+ * @param {any} document
+ * @returns {HTMLElement}
+ */
+function convertCard(state, document) {
+  const synthesis = state.synthesis;
+  const unsupported = nonLatinShare(document) > 0.3;
+  const synthesizable = (document.sections ?? []).some((section) =>
+    (section.chunk_texts ?? []).some((text) => text && text.trim()),
+  );
+
+  return el(
+    "div",
+    { class: "convert-card", "data-testid": "convert-card" },
+    el(
+      "div",
+      { class: "convert-card__row" },
+      el(
+        "label",
+        { class: "small", for: "variant-select" },
+        "Voice model",
+      ),
+      el(
+        "select",
+        {
+          id: "variant-select",
+          class: "variant-select",
+          "data-variant-select": "true",
+        },
+        el(
+          "option",
+          { value: "nano", selected: synthesis.variant === "nano" || undefined },
+          "nano — best quality (default)",
+        ),
+        el(
+          "option",
+          { value: "pico", selected: synthesis.variant === "pico" || undefined },
+          "pico — fastest, easier on the battery",
+        ),
+      ),
+    ),
+    unsupported
+      ? el(
+          "p",
+          { class: "small muted" },
+          "This paper does not look like English, and the current engine speaks English only.",
+        )
+      : null,
+    !unsupported && !synthesizable
+      ? el("p", { class: "small muted" }, "No readable text was detected in this PDF.")
+      : null,
+    el(
+      "div",
+      { class: "card-actions" },
+      synthesis.status === "done"
+        ? el(
+            "button",
+            {
+              class: "button button--primary",
+              type: "button",
+              "data-action": "open-audio",
+            },
+            icon("headphones"),
+            `Open audio (${formatDuration(synthesis.seconds)})`,
+          )
+        : null,
+      synthesis.status !== "done"
+        ? el(
+            "button",
+            {
+              class: "button button--primary",
+              type: "button",
+              "data-action": "convert",
+              disabled: unsupported || !synthesizable || undefined,
+            },
+            icon("volume"),
+            synthesis.status === "paused"
+              ? `Resume conversion (${synthesis.completed}/${synthesis.total})`
+              : "Convert to audio",
+          )
+        : null,
+    ),
+    el(
+      "p",
+      { class: "small muted" },
+      "Synthesis runs in this browser tab and the audio is saved locally. The first run loads a",
+      " ~13 MB voice model from this site.",
+    ),
+  );
+}
 
 /**
  * Step 2: review the extracted structure. All sections are read in reading
@@ -58,7 +154,7 @@ export function renderPaper(state) {
         el(
           "p",
           { class: "card-lede" },
-          "Check the detected sections. Voice synthesis runs in your browser and arrives in the next update.",
+          "Check the detected sections, then convert — synthesis runs entirely in this browser.",
         ),
       ),
       el(
@@ -147,6 +243,7 @@ export function renderPaper(state) {
             .map((keyword) => el("span", { class: "chip" }, keyword)),
         )
       : null,
+    convertCard(state, document),
     el(
       "div",
       { class: "section-list-head" },
