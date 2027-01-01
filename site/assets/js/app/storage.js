@@ -290,6 +290,24 @@ export async function listAudioChunks(documentId) {
 }
 
 /**
+ * A single chunk by index — the memory-light way to walk a document's audio
+ * during assembly (no getAll that materializes every PCM buffer at once).
+ *
+ * @param {string} documentId
+ * @param {number} index
+ * @returns {Promise<AudioChunk | null>}
+ */
+export async function getAudioChunk(documentId, index) {
+  const db = await openDatabase();
+  const transaction = db.transaction(CHUNK_STORE, "readonly");
+  const row = await requestResult(
+    transaction.objectStore(CHUNK_STORE).get(`${documentId}:${index}`),
+  );
+  await transactionDone(transaction);
+  return /** @type {AudioChunk | null} */ (row ?? null);
+}
+
+/**
  * Contiguous completion count for resuming (`n` means 0..n-1 are stored).
  *
  * @param {string} documentId

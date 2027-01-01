@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import { installMockApi } from "../support/mock-api.js";
@@ -96,6 +99,79 @@ test("converts a paper to audio in the browser and plays it", async ({
     .getByRole("button", { name: /History/ })
     .click();
   await expect(page.getByRole("dialog")).toContainText(/Audio · /);
+});
+
+test("downloads the assembled audiobook as a chaptered M4B", async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(120_000);
+  // Unbranded CI browsers have no WebCodecs AudioEncoder (AAC encoding is
+  // proprietary); the fake stand-in exercises the M4B path there.
+  await page.addInitScript({ path: "tests/support/fake-audio-encoder.js" });
+  const twoSections = document([
+    "The micro-paper argues that small, citable research ideas deserve better tooling.",
+  ]);
+  twoSections.sections.push({
+    id: "s2",
+    kind: "section",
+    label: "2. Method",
+    title: "Method",
+    level: 1,
+    start_page: 1,
+    end_page: 1,
+    text: "We release our protocol, our baselines, and a checklist for reviewers.",
+    chunk_texts: [
+      "We release our protocol, our baselines, and a checklist for reviewers.",
+    ],
+    chars: 72,
+    estimated_minutes: 0.5,
+  });
+  await installMockApi(page, { document: twoSections });
+  await page.goto("/app/");
+
+  await page.locator("#pdf-input").setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await page.getByRole("button", { name: "Extract text" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Review your paper" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Convert to audio" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Your audiobook is ready" }),
+  ).toBeVisible({ timeout: 60_000 });
+
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: /Download audiobook \(M4B\)/ })
+    .click();
+  const file = download;
+  const download1 = await file;
+  expect(download1.suggestedFilename().replace(/_/g, " ")).toBe(
+    "Tiny browser synthesis.m4b",
+  );
+
+  // Save and inspect: a real M4B with an ftyp M4B header, the chapter
+  // reference track, and a Nero chpl carrying the section titles.
+  const target = path.join(
+    process.cwd(),
+    "test-results",
+    `audiobook-${Date.now()}.m4b`,
+  );
+  await download1.saveAs(target);
+  const bytes = readFileSync(target);
+  expect(bytes.subarray(4, 8).toString("latin1")).toBe("ftyp");
+  expect(bytes.subarray(8, 12).toString("latin1")).toBe("M4B ");
+  const text = bytes.toString("latin1");
+  expect(text).toContain("moov");
+  expect(text).toContain("chap");
+  expect(text).toContain("chpl");
+  expect(text).toContain("1. Intro");
+  expect(text).toContain("2. Method");
 });
 
 test("pauses mid-conversion and resumes from the checkpoint", async ({

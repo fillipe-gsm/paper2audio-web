@@ -11,9 +11,15 @@ The app is a three-step flow: upload → review → listen. Synthesis uses
 (KittenTTS 2 nano int4 by default, pico as the fast/low-end option) with the
 model payloads self-hosted from the site itself; the engine runs inside a
 module Web Worker, per-chunk PCM checkpoints land in IndexedDB, and a
-paused/refreshed/crashed run resumes from its checkpoint. The engine
-decision and device benchmarks are recorded in
-`docs/synthesis-engine.md`.
+paused/refreshed/crashed run resumes from its checkpoint. Downloads:
+**chaptered M4B** (AAC 64 kbps via WebCodecs, one chapter per section,
+QuickTime chapter track + Nero chpl + iTunes metadata, assembled by a
+minimal pure-JS muxer in `site/assets/js/app/synthesis/m4b/`), per-section
+M4B files, and a WAV fallback. **M4B needs a browser with AAC encoding**
+(Safari everywhere, branded Chrome on Windows/macOS); on Linux browsers the
+WAV download is offered instead — a small single-threaded wasm AAC encoder
+would close that gap later if needed. The engine decision and device
+benchmarks are recorded in `docs/synthesis-engine.md`.
 
 ## Provenance
 

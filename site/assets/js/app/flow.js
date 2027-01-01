@@ -5,6 +5,10 @@ import {
   SynthesisFailure,
   runSynthesis,
 } from "./synthesis/controller.js";
+import {
+  assembleAudiobook,
+  assembleSectionAudio,
+} from "./synthesis/m4b/assemble.js";
 import { config } from "./config.js";
 import {
   getTurnstileToken,
@@ -38,6 +42,12 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {string} sectionTitle
  * @property {"nano"|"pico"} variant
  *
+ * @typedef {Object} ExportState
+ * @property {boolean} active
+ * @property {number} done
+ * @property {number} total
+ * @property {"audiobook" | "section"} kind
+ *
  * @typedef {Object} UiState
  * @property {any | null} document
  * @property {string | null} documentId
@@ -45,6 +55,7 @@ const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
  * @property {SynthesisUiState} synthesis
  * @property {boolean} audioOpen
  * @property {string | null} audioUrl
+ * @property {ExportState | null} exporting
  * @property {UiError | null} error
  * @property {string | null} notice
  * @property {any[]} history
@@ -76,6 +87,7 @@ export function initialState() {
     synthesis: synthesisState(null),
     audioOpen: false,
     audioUrl: null,
+    exporting: null,
     error: null,
     notice: null,
     history: [],
@@ -153,6 +165,166 @@ export function createActions(store, options = {}) {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     audioBlob = null;
     audioUrl = null;
+  }
+
+  /**
+   * Section chunk ranges in reading order, mirroring the synthesis order
+   * (blank chunks skipped).
+   *
+   * @param {any} document
+   * @returns {{ title: string, startIndex: number, count: number }[]}
+   */
+  function sectionAudioRanges(document) {
+    /** @type {{ title: string, startIndex: number, count: number }[]} */
+    const ranges = [];
+    let index = 0;
+
+    for (const section of document?.sections ?? []) {
+      const texts = (section.chunk_texts ?? []).filter(
+        (text) => text && text.trim(),
+      );
+      if (texts.length === 0) continue;
+
+      ranges.push({
+        title: section.label || section.title || `Section ${ranges.length + 1}`,
+        startIndex: index,
+        count: texts.length,
+      });
+      index += texts.length;
+    }
+
+    return ranges;
+  }
+
+  /**
+   * Encode and download the M4B (full book or one section).
+   *
+   * @param {number | null} sectionIndex null = full audiobook
+   */
+  async function runExport(sectionIndex) {
+    const state = store.get();
+    const { documentId, document } = state;
+
+    if (
+      !documentId ||
+      !document ||
+      state.exporting?.active ||
+      state.synthesis.status !== "done"
+    ) {
+      return;
+    }
+
+    const ranges = sectionAudioRanges(document);
+    const selected =
+      sectionIndex == null
+        ? ranges
+        : ranges.filter((_, position) => position === sectionIndex);
+    if (selected.length === 0) return;
+
+    const kind = sectionIndex == null ? "audiobook" : "section";
+    const total =
+      selected.reduce((sum, range) => sum + range.count, 0) +
+      (kind === "audiobook" && selected.length > 1 ? selected.length - 1 : 0);
+
+    // Claim the export slot synchronously so a second click cannot start a
+    // parallel export while the sample rate is being read.
+    set({ exporting: { active: true, done: 0, total, kind }, error: null });
+    track("export-started", { kind, sections: selected.length });
+
+    try {
+      const sources = selected.map((range) => ({
+        title: range.title,
+        chunkCount: range.count,
+        readChunk: async (/** @type {number} */ offset) => {
+          const row = await storage.getAudioChunk(
+            documentId,
+            range.startIndex + offset,
+          );
+          return row?.pcm ?? null;
+        },
+      }));
+
+      const options = {
+        title: document.title || undefined,
+        author: document.authors || undefined,
+        onProgress: (/** @type {{ done: number, total: number }} */ progress) => {
+          if (!store.get().exporting?.active) return;
+          set({ exporting: { ...store.get().exporting, ...progress } });
+        },
+      };
+
+      const synthesis = await storage
+        .getSynthesisState(documentId)
+        .catch(() => null);
+      const resolvedOptions = {
+        ...options,
+        sampleRate: synthesis?.sampleRate ?? options.sampleRate,
+      };
+
+      const result =
+        kind === "audiobook"
+          ? await assembleAudiobook(sources, resolvedOptions)
+          : await assembleSectionAudio(sources[0], resolvedOptions);
+
+      const name = (document.title || "paper").slice(0, 80);
+      const suffix = kind === "section" ? ` - ${selected[0].title}` : "";
+      triggerDownload(
+        result.blob,
+        sanitizeFilename(`${name}${suffix}`) + ".m4b",
+      );
+
+      set({ exporting: null, notice: "Audiobook downloaded." });
+      track("export-complete", {
+        kind,
+        seconds: Math.round(result.durationSeconds),
+      });
+    } catch (error) {
+      if (!store.get().exporting?.active) return;
+
+      set({ exporting: null });
+      const code = /** @type {{ code?: string }} */ (error).code;
+
+      if (code === "encoding_unsupported") {
+        set({
+          error: {
+            code: "encoding_unsupported",
+            message:
+              "This browser cannot encode M4B audio. The WAV download is still available.",
+            retryable: false,
+            details: null,
+            status: 0,
+            scope: "synthesis",
+          },
+        });
+      } else if (code === "checkpoint_missing") {
+        set({
+          error: {
+            code: "checkpoint_missing",
+            message:
+              "The saved audio is incomplete in this browser. Convert again to rebuild it.",
+            retryable: false,
+            details: null,
+            status: 0,
+            scope: "synthesis",
+          },
+        });
+      } else {
+        set({
+          error: {
+            code: "export_failed",
+            message:
+              error instanceof Error && error.message
+                ? error.message
+                : "Could not assemble the audiobook.",
+            retryable: true,
+            details: null,
+            status: 0,
+            scope: "synthesis",
+          },
+        });
+        track("export-failed", { kind, code: code ?? "unexpected" });
+      }
+    }
   }
 
   /**
@@ -504,6 +676,7 @@ export function createActions(store, options = {}) {
         synthesis: synthesisState(null),
         audioOpen: false,
         audioUrl: null,
+        exporting: null,
         error: null,
         notice: null,
       });
@@ -545,6 +718,22 @@ export function createActions(store, options = {}) {
       const title = state.document?.title || "paper";
       triggerDownload(audioBlob, `${title.slice(0, 80)}.wav`);
       set({ notice: "Audio downloaded." });
+    },
+
+    /**
+     * Export the full audiobook as one M4B with a chapter per section.
+     */
+    async downloadAudiobook() {
+      await runExport(null);
+    },
+
+    /**
+     * Export one section as a standalone M4B.
+     *
+     * @param {number} sectionIndex
+     */
+    async downloadSectionM4B(sectionIndex) {
+      await runExport(sectionIndex);
     },
 
     /**
@@ -759,6 +948,16 @@ export function createActions(store, options = {}) {
   };
 
   return actions;
+}
+
+/**
+ * Strip characters that are awkward in download names.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+function sanitizeFilename(name) {
+  return name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /**
